@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { Badge } from '@/components/ui/Badge';
+import { MyPurchasesSection } from '@/components/public/MyPurchasesSection';
 import { formatDate } from '@/lib/utils/reading-time';
 import {
   User,
@@ -680,6 +681,9 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      {/* User Account: My Purchases & Orders Section */}
+      <MyPurchasesSection />
     </div>
   );
 }

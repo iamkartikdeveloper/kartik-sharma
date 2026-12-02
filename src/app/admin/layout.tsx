@@ -22,6 +22,8 @@ import {
   Loader2,
   Menu,
   X,
+  CreditCard,
+  Wallet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -131,7 +133,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin/verification', label: 'Verification Center', icon: ShieldCheck },
     { href: '/admin/tutorials', label: 'All Tutorials', icon: BookOpen },
     { href: '/admin/tutorials/new', label: 'New Tutorial', icon: PlusCircle },
-    { href: '/admin/projects', label: 'Projects', icon: FolderGit2 },
+    { href: '/admin/projects', label: 'Projects & Apps', icon: FolderGit2 },
+    { href: '/admin/payments', label: 'Orders & Payments', icon: CreditCard },
+    { href: '/admin/payment-settings', label: 'Payment Settings', icon: Wallet },
     { href: '/admin/categories', label: 'Categories & Tags', icon: Tag },
     { href: '/admin/comments', label: 'Comments Queue', icon: MessageSquare },
     { href: '/admin/messages', label: 'Contact Messages', icon: Mail },

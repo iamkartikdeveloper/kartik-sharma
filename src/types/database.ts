@@ -108,6 +108,10 @@ export interface TutorialResource {
   created_at: string;
 }
 
+export type OrderStatus = 'PENDING' | 'VERIFYING' | 'SUCCESS' | 'FAILED' | 'REJECTED' | 'REFUNDED';
+export type PaymentMethodType = 'razorpay' | 'cashfree' | 'upi' | 'bank_transfer';
+export type PricingType = 'free' | 'paid';
+
 export interface ProjectVersion {
   id: string;
   project_id: string;
@@ -117,7 +121,11 @@ export interface ProjectVersion {
   file_size: string;
   architecture: 'Universal' | 'ARM64' | 'ARM' | 'x86' | 'Other' | string;
   root_requirement: 'Non-Root' | 'Root' | 'Both' | 'Not Applicable' | string;
+  pricing_type?: PricingType;
+  price?: number;
+  downloads_enabled?: boolean;
   download_url: string;
+  file_path?: string | null;
   changelog?: string | null;
   release_date?: string | null;
   is_latest: boolean;
@@ -143,11 +151,18 @@ export interface Project {
   description: string | null;
   short_description?: string | null;
   content: string | null;
+  package_name?: string | null;
   publisher?: string | null;
   category?: string | null;
   platform?: string | null;
   app_size?: string | null;
   latest_version?: string | null;
+  release_date?: string | null;
+  pricing_type?: PricingType;
+  price?: number;
+  is_mod?: boolean;
+  downloads_enabled?: boolean;
+  total_downloads?: number;
   mod_info?: string | null;
   whats_new?: string | null;
   icon_url?: string | null;
@@ -164,6 +179,81 @@ export interface Project {
   created_at: string;
   updated_at: string;
   versions?: ProjectVersion[];
+}
+
+export interface Order {
+  id: string;
+  order_number: string;
+  user_id: string;
+  user_email?: string | null;
+  user_name?: string | null;
+  project_id: string;
+  version_id: string;
+  original_price: number;
+  final_amount: number;
+  currency: string;
+  payment_method: PaymentMethodType;
+  status: OrderStatus;
+  gateway_order_id?: string | null;
+  gateway_payment_id?: string | null;
+  utr_number?: string | null;
+  payment_proof_note?: string | null;
+  admin_notes?: string | null;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  project?: Partial<Project>;
+  version?: Partial<ProjectVersion>;
+}
+
+export interface Payment {
+  id: string;
+  order_id: string;
+  user_id: string;
+  amount: number;
+  currency: string;
+  method: PaymentMethodType;
+  transaction_id?: string | null;
+  utr_number?: string | null;
+  status: OrderStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserPurchase {
+  id: string;
+  user_id: string;
+  project_id: string;
+  version_id: string;
+  order_id?: string | null;
+  amount_paid: number;
+  status: 'active' | 'revoked' | 'refunded';
+  created_at: string;
+  project?: Partial<Project>;
+  version?: Partial<ProjectVersion>;
+  order?: Partial<Order>;
+}
+
+export interface PaymentSettings {
+  id: string;
+  currency: string;
+  gateway_enabled: boolean;
+  gateway_provider: 'razorpay' | 'cashfree';
+  razorpay_key_id?: string | null;
+  has_razorpay_secret?: boolean;
+  has_webhook_secret?: boolean;
+  upi_enabled: boolean;
+  upi_id?: string | null;
+  upi_payee_name?: string | null;
+  upi_qr_url?: string | null;
+  bank_enabled: boolean;
+  bank_account_holder?: string | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_ifsc?: string | null;
+  bank_branch?: string | null;
+  updated_at?: string;
 }
 
 export interface ContactMessage {

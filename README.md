@@ -87,12 +87,7 @@ Copy `.env.example` to `.env.local`:
 cp .env.example .env.local
 ```
 Ensure your Supabase project credentials are set in `.env.local`:
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://hfsflkizdbgkauebjamu.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=sbpublishablePEPd8cdTE5EKExCf1GzdAA_YX4Vop6D
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sbpublishablePEPd8cdTE5EKExCf1GzdAA_YX4Vop6D
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-```
+
 
 ### 3. Run Database Migrations in Supabase
 1. Open your **Supabase Dashboard** (`https://supabase.com/dashboard/project/hfsflkizdbgkauebjamu`).
@@ -119,27 +114,7 @@ npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
----
 
-## 🚀 Production Deployment to Vercel
-
-1. Push your code to your GitHub repository:
-   ```bash
-   git init
-   git add .
-   git commit -m "feat: complete developer portfolio and youtube tutorial platform"
-   git remote add origin https://github.com/your-username/kartik-portfolio-platform.git
-   git push -u origin main
-   ```
-2. Import the project into **Vercel** (`https://vercel.com/new`).
-3. Under **Environment Variables**, add:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `NEXT_PUBLIC_SITE_URL` (e.g. `https://your-domain.vercel.app`)
-4. Click **Deploy**. Vercel will build and serve your production website with global edge caching and automatic SSL!
-
----
 
 ## 🔒 Security & Row Level Security (RLS)
 

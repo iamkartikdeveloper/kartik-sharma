@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { slugify } from '@/lib/utils/slugify';
+import { ProjectMarkdown } from '@/components/public/ProjectDetailClient';
 import {
   FolderGit2,
   Plus,
@@ -96,6 +97,7 @@ export default function AdminProjectsPage() {
   const [whatsNew, setWhatsNew] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [content, setContent] = useState('');
+  const [descMode, setDescMode] = useState<'write' | 'preview'>('write');
   const [iconUrl, setIconUrl] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [screenshots, setScreenshots] = useState<string[]>([]);
@@ -115,6 +117,27 @@ export default function AdminProjectsPage() {
   const iconFileRef = useRef<HTMLInputElement>(null);
   const bannerFileRef = useRef<HTMLInputElement>(null);
   const screenshotFileRef = useRef<HTMLInputElement>(null);
+  const descTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const insertMarkdownSnippet = (before: string, after = '', placeholder = '') => {
+    const el = descTextareaRef.current;
+    if (!el) {
+      setContent((prev) => `${prev}${prev && !prev.endsWith('\n') ? '\n' : ''}${before}${placeholder}${after}`);
+      return;
+    }
+    const start = el.selectionStart ?? content.length;
+    const end = el.selectionEnd ?? content.length;
+    const selected = content.slice(start, end) || placeholder;
+    const nextValue = content.slice(0, start) + before + selected + after + content.slice(end);
+    setContent(nextValue);
+    setDescMode('write');
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursorStart = start + before.length;
+      const cursorEnd = cursorStart + selected.length;
+      el.setSelectionRange(cursorStart, cursorEnd);
+    });
+  };
 
   useEffect(() => {
     fetchProjectsAndVersions();
@@ -246,6 +269,7 @@ export default function AdminProjectsPage() {
     setVersions([]);
     setEditingVersionIdx(null);
     setActiveTab('basic');
+    setDescMode('write');
     setErrorMsg(null);
   };
 
@@ -1279,25 +1303,133 @@ export default function AdminProjectsPage() {
                     onChange={(e) => setWhatsNew(e.target.value)}
                   />
 
-                  {/* Short & Full Description */}
+                  {/* Short Intro Summary & Markdown Editor */}
                   <Textarea
-                    label="Short Description (Shown on marketplace cards)"
+                    label="Short Intro Summary (Top Callout Box & Marketplace Cards)"
                     rows={2}
-                    placeholder="Brief overview of what this app does..."
+                    placeholder="Brief overview displayed in the top summary box and on project cards..."
                     value={shortDescription}
                     onChange={(e) => setShortDescription(e.target.value)}
                   />
 
-                  <Textarea
-                    label="Full Description / Documentation (Markdown supported)"
-                    rows={5}
-                    placeholder="## Overview&#10;Detailed features, architecture, and instructions..."
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                  />
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700">
+                        Full Description / Core Features &amp; Modules (Markdown supported)
+                      </label>
+                      <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setDescMode('write')}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            descMode === 'write'
+                              ? 'bg-white text-indigo-600 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Write</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDescMode('preview')}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            descMode === 'preview'
+                              ? 'bg-white text-indigo-600 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Preview</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                      {descMode === 'write' ? (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1 px-3 py-2 bg-slate-50 border-b border-slate-200">
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('\n## ', '', 'Core Features & Modules')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              H2
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('\n### ', '', 'Section Title')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              H3
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('**', '**', 'Bold Text')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-extrabold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              Bold
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('\n* **Feature:** ', '', 'Description here')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              • List
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('\n1. ', '', 'Step description')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              1. List
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('`', '`', 'SplashActivity')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-mono font-bold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              `Code`
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertMarkdownSnippet('\n```kotlin\n', '\n```\n', '// Code snippet')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-mono font-bold text-slate-700 hover:bg-white hover:text-indigo-600 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                            >
+                              Code Block
+                            </button>
+                          </div>
+                          <textarea
+                            ref={descTextareaRef}
+                            rows={8}
+                            value={content}
+                            onChange={(e) => setContent(e.target.value)}
+                            placeholder={'## Core Features & Modules\n* **Video Splash Screen:** Uses `SplashActivity` for smooth playback.\n1. Fast download support\n2. Clean UI'}
+                            className="w-full px-4 py-3 text-sm text-slate-800 bg-white focus:outline-none resize-y font-mono leading-relaxed"
+                          />
+                        </>
+                      ) : (
+                        <div className="p-4 sm:p-5 min-h-[210px] max-h-[420px] overflow-y-auto bg-white">
+                          {content.trim() ? (
+                            <ProjectMarkdown content={content} />
+                          ) : (
+                            <p className="text-xs text-slate-400 italic">
+                              Nothing to preview yet. Switch to Write to add Markdown content.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
                   {/* Links & Tags */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <Input
+                      label="Primary / Fallback Download URL (Optional)"
+                      placeholder="https://example.com/app.apk"
+                      value={demoUrl}
+                      onChange={(e) => setDemoUrl(e.target.value)}
+                    />
                     <Input
                       label="GitHub Repository URL (Optional)"
                       placeholder="https://github.com/..."
@@ -1319,7 +1451,7 @@ export default function AdminProjectsPage() {
                     onChange={(e) => setTechnologies(e.target.value)}
                   />
 
-                  {/* Toggles: Featured, Publish Status, Downloads Enabled */}
+                  {/* Toggles: Featured, Publish Status, Downloads & Verified Clean */}
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-5">
                       <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
@@ -1339,7 +1471,7 @@ export default function AdminProjectsPage() {
                           onChange={(e) => setDownloadsEnabled(e.target.checked)}
                           className="w-4 h-4 rounded border-slate-300 text-emerald-600 cursor-pointer"
                         />
-                        <span>Enable Downloads</span>
+                        <span>Verified Clean &amp; Enable Downloads</span>
                       </label>
                     </div>
 

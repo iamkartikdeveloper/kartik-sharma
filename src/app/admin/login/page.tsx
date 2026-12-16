@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase/client';
 import { isUserAdminOrOwner } from '@/lib/auth-helpers';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Shield, Lock, Mail, AlertCircle, ArrowLeft, Terminal, CheckCircle2 } from 'lucide-react';
+import { Shield, Lock, Mail, AlertCircle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AdminLoginPage() {
@@ -176,20 +176,6 @@ export default function AdminLoginPage() {
             >
               Sign In to Dashboard
             </Button>
-
-            {/* Bootstrap Instructions Accordion */}
-            <div className="pt-4 border-t border-slate-100 text-[11px] text-slate-500 space-y-2">
-              <div className="flex items-center gap-1.5 font-bold text-slate-700">
-                <Terminal className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Authorized Admin Access:</span>
-              </div>
-              <p className="leading-relaxed">
-                The primary owner account (<span className="font-semibold text-indigo-600">kartiksharma20081186@gmail.com</span>) has automatic admin privileges.
-              </p>
-              <p className="leading-relaxed text-[10px] text-slate-400">
-                To authorize additional admins, add their email to <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-600">ADMIN_EMAILS</code> in <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-600">.env.local</code>.
-              </p>
-            </div>
           </form>
         </div>
       </div>

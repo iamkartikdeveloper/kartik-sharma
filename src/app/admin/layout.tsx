@@ -45,7 +45,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
-        window.location.href = '/admin/login';
+        window.location.href = '/';
       } else {
         checkAdmin();
       }
@@ -63,7 +63,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       } = await supabase.auth.getSession();
 
       if (!session) {
-        window.location.href = '/admin/login';
+        window.location.href = '/';
         return;
       }
 
@@ -100,11 +100,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return;
       }
 
-      // Unauthenticated / non-admin user redirected safely to their user profile
-      window.location.href = '/profile';
+      // Unauthorized / non-admin user redirected safely to Home
+      window.location.href = '/';
     } catch (err) {
       console.error('Admin check error:', err);
-      window.location.href = '/profile';
+      window.location.href = '/';
     } finally {
       setLoading(false);
     }

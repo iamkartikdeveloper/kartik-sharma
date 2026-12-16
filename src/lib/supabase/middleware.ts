@@ -60,100 +60,62 @@ export async function updateSession(request: NextRequest) {
 
   // 1. ADMIN ROUTES PROTECTION (/admin/*)
   if (pathname.startsWith('/admin')) {
-    // Admin login page handler (/admin/login)
-    if (pathname === '/admin/login') {
-      if (user) {
-        // Determine role via admin helper, profiles table, and admin_users table
-        let authorized = isUserAdminOrOwner(user.email);
+    const checkAdminAccess = async (authUser: typeof user) => {
+      if (!authUser) return false;
+      if (isUserAdminOrOwner(authUser.email)) return true;
 
-        if (!authorized) {
-          try {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('role')
-              .eq('id', user.id)
-              .maybeSingle();
-
-            if (profile?.role === 'admin' || profile?.role === 'owner') {
-              authorized = true;
-            }
-          } catch {}
-        }
-
-        if (!authorized) {
-          try {
-            const { data: adminRecord } = await supabase
-              .from('admin_users')
-              .select('role')
-              .eq('user_id', user.id)
-              .maybeSingle();
-
-            if (adminRecord) {
-              authorized = true;
-            }
-          } catch {}
-        }
-
-        if (authorized) {
-          // Authorized admin/owner -> redirect to admin dashboard
-          const url = request.nextUrl.clone();
-          url.pathname = '/admin';
-          return createRedirectResponse(url);
-        } else {
-          // Normal user -> redirect to profile page
-          const url = request.nextUrl.clone();
-          url.pathname = '/profile';
-          return createRedirectResponse(url);
-        }
-      }
-
-      // Unauthenticated -> allow access to admin login page
-      return supabaseResponse;
-    }
-
-    // Protected admin dashboard & subpages (/admin, /admin/tutorials, /admin/projects, etc.)
-    if (!user) {
-      const url = request.nextUrl.clone();
-      url.pathname = '/admin/login';
-      return createRedirectResponse(url);
-    }
-
-    // Verify admin or owner authorization
-    let authorized = isUserAdminOrOwner(user.email);
-
-    if (!authorized) {
       try {
         const { data: profile } = await supabase
           .from('profiles')
           .select('role')
-          .eq('id', user.id)
+          .eq('id', authUser.id)
           .maybeSingle();
 
         if (profile?.role === 'admin' || profile?.role === 'owner') {
-          authorized = true;
+          return true;
         }
       } catch {}
-    }
 
-    if (!authorized) {
       try {
         const { data: adminRecord } = await supabase
           .from('admin_users')
           .select('role')
-          .eq('user_id', user.id)
+          .eq('user_id', authUser.id)
           .maybeSingle();
 
         if (adminRecord) {
-          authorized = true;
+          return true;
         }
       } catch {}
+
+      return false;
+    };
+
+    // Admin login page handler (/admin/login): always accessible for the owner even if public user login is disabled
+    if (pathname === '/admin/login') {
+      if (user) {
+        const authorized = await checkAdminAccess(user);
+        const url = request.nextUrl.clone();
+        url.pathname = authorized ? '/admin' : '/';
+        return createRedirectResponse(url);
+      }
+
+      // Unauthenticated -> allow direct access to admin portal login page
+      return supabaseResponse;
     }
 
-    // Only authorized admin or owner can access admin dashboard
-    if (!authorized) {
-      // Normal 'user' is redirected safely to their profile page
+    // Protected admin dashboard & subpages (/admin, /admin/tutorials, /admin/projects, etc.)
+    // Unauthenticated visitors or non-admin users attempting to visit /admin directly are immediately redirected to Home (/)
+    if (!user) {
       const url = request.nextUrl.clone();
-      url.pathname = '/profile';
+      url.pathname = '/';
+      return createRedirectResponse(url);
+    }
+
+    const authorized = await checkAdminAccess(user);
+    if (!authorized) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
       return createRedirectResponse(url);
     }
 

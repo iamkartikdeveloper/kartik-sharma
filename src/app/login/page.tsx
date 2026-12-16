@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
+import { DEFAULT_AUTH_DISABLED_MESSAGE } from '@/lib/site-auth-settings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Mail, Lock, AlertCircle, ArrowLeft, UserCheck, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, AlertCircle, ArrowLeft, UserCheck, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 export default function LoginPage() {
   return (
@@ -23,7 +24,6 @@ export default function LoginPage() {
 }
 
 function LoginContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/profile';
   const registeredMsg = searchParams.get('registered');
@@ -33,8 +33,45 @@ function LoginContent() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Public auth availability toggle state
+  const [authEnabled, setAuthEnabled] = useState(true);
+  const [authDisabledMessage, setAuthDisabledMessage] = useState(DEFAULT_AUTH_DISABLED_MESSAGE);
+  const [checkingAuthStatus, setCheckingAuthStatus] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const fetchAuthStatus = async () => {
+      try {
+        const res = await fetch('/api/auth-status', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (!active) return;
+          setAuthEnabled(data.user_auth_enabled !== false);
+          if (data.auth_disabled_message) {
+            setAuthDisabledMessage(data.auth_disabled_message);
+          }
+        }
+      } catch {
+        // Keep enabled default on network error
+      } finally {
+        if (active) setCheckingAuthStatus(false);
+      }
+    };
+
+    fetchAuthStatus();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!authEnabled) {
+      setErrorMsg(authDisabledMessage);
+      return;
+    }
+
     if (!email.trim() || !password) {
       setErrorMsg('Please enter both email and password.');
       return;
@@ -44,6 +81,19 @@ function LoginContent() {
       setLoading(true);
       setErrorMsg(null);
 
+      // Always verify live setting before invoking Supabase signInWithPassword
+      const statusRes = await fetch('/api/auth-status', { cache: 'no-store' });
+      if (statusRes.ok) {
+        const statusData = await statusRes.json();
+        if (statusData.user_auth_enabled === false) {
+          const msg = statusData.auth_disabled_message || DEFAULT_AUTH_DISABLED_MESSAGE;
+          setAuthEnabled(false);
+          setAuthDisabledMessage(msg);
+          setErrorMsg(msg);
+          return;
+        }
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -52,7 +102,6 @@ function LoginContent() {
       if (error) throw error;
 
       if (data?.session) {
-        // Use window.location.href so the freshly synchronized SSR cookies are passed directly to the server proxy
         window.location.href = redirectUrl;
         return;
       }
@@ -63,6 +112,8 @@ function LoginContent() {
       setLoading(false);
     }
   };
+
+  const formDisabled = checkingAuthStatus || !authEnabled;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -94,15 +145,22 @@ function LoginContent() {
 
         {/* Form Card */}
         <div className="mt-8">
-          <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
-            {registeredMsg && (
+          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-5">
+            {!authEnabled && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5 font-medium">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                <span>{authDisabledMessage}</span>
+              </div>
+            )}
+
+            {registeredMsg && authEnabled && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                 <span>Account created successfully! Please sign in below.</span>
               </div>
             )}
 
-            {errorMsg && (
+            {errorMsg && authEnabled && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span>{errorMsg}</span>
@@ -117,6 +175,8 @@ function LoginContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 leftIcon={<Mail className="w-4 h-4" />}
+                disabled={formDisabled}
+                className={formDisabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : undefined}
                 required
               />
 
@@ -127,6 +187,8 @@ function LoginContent() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 leftIcon={<Lock className="w-4 h-4" />}
+                disabled={formDisabled}
+                className={formDisabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : undefined}
                 required
               />
 
@@ -136,25 +198,20 @@ function LoginContent() {
                 size="lg"
                 className="w-full"
                 isLoading={loading}
+                disabled={formDisabled}
               >
-                Sign In
+                {authEnabled ? 'Sign In' : 'Sign In Temporarily Disabled'}
               </Button>
             </form>
 
-            <div className="pt-4 border-t border-slate-100 text-center text-xs text-slate-600 space-y-2">
+            <div className="pt-4 border-t border-slate-100 text-center text-xs text-slate-600">
               <p>
-                Don't have an account yet?{' '}
+                Don&apos;t have an account yet?{' '}
                 <Link
                   href={`/signup${redirectUrl !== '/profile' ? `?redirect=${encodeURIComponent(redirectUrl)}` : ''}`}
                   className="font-bold text-indigo-600 hover:text-indigo-700 hover:underline"
                 >
                   Create an account
-                </Link>
-              </p>
-              <p className="text-[11px] text-slate-400">
-                Are you an administrator?{' '}
-                <Link href="/admin/login" className="text-slate-600 hover:underline">
-                  Admin portal sign in
                 </Link>
               </p>
             </div>

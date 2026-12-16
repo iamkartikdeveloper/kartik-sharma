@@ -1,12 +1,22 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
+import { DEFAULT_AUTH_DISABLED_MESSAGE } from '@/lib/site-auth-settings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Mail, Lock, User, AlertCircle, ArrowLeft, UserPlus, CheckCircle2 } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  User,
+  AlertCircle,
+  ArrowLeft,
+  UserPlus,
+  CheckCircle2,
+  ShieldAlert,
+} from 'lucide-react';
 
 export default function SignupPage() {
   return (
@@ -35,8 +45,45 @@ function SignupContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Public auth availability toggle state
+  const [authEnabled, setAuthEnabled] = useState(true);
+  const [authDisabledMessage, setAuthDisabledMessage] = useState(DEFAULT_AUTH_DISABLED_MESSAGE);
+  const [checkingAuthStatus, setCheckingAuthStatus] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const fetchAuthStatus = async () => {
+      try {
+        const res = await fetch('/api/auth-status', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (!active) return;
+          setAuthEnabled(data.user_auth_enabled !== false);
+          if (data.auth_disabled_message) {
+            setAuthDisabledMessage(data.auth_disabled_message);
+          }
+        }
+      } catch {
+        // Keep enabled default on network error
+      } finally {
+        if (active) setCheckingAuthStatus(false);
+      }
+    };
+
+    fetchAuthStatus();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!authEnabled) {
+      setErrorMsg(authDisabledMessage);
+      return;
+    }
+
     if (!email.trim() || !password || !fullName.trim()) {
       setErrorMsg('Please complete all required fields.');
       return;
@@ -56,6 +103,19 @@ function SignupContent() {
       setLoading(true);
       setErrorMsg(null);
 
+      // Always verify live setting before invoking Supabase signUp
+      const statusRes = await fetch('/api/auth-status', { cache: 'no-store' });
+      if (statusRes.ok) {
+        const statusData = await statusRes.json();
+        if (statusData.user_auth_enabled === false) {
+          const msg = statusData.auth_disabled_message || DEFAULT_AUTH_DISABLED_MESSAGE;
+          setAuthEnabled(false);
+          setAuthDisabledMessage(msg);
+          setErrorMsg(msg);
+          return;
+        }
+      }
+
       // Sign up with Supabase Auth
       // The on_auth_user_created trigger will automatically provision public.profiles with role = 'user'
       const { data, error } = await supabase.auth.signUp({
@@ -72,11 +132,9 @@ function SignupContent() {
       if (error) throw error;
 
       if (data?.session) {
-        // Auto-logged in: navigate with cookies preserved
         window.location.href = redirectUrl;
         return;
       } else if (data?.user) {
-        // If user already exists, Supabase returns empty identities array
         if (data.user.identities && data.user.identities.length === 0) {
           setErrorMsg(
             'An account with this email already exists. Please sign in below with your credentials.'
@@ -84,12 +142,13 @@ function SignupContent() {
           return;
         }
 
-        // Confirmation email required or user created
         setSuccessMsg(
           'Your account has been registered! If confirmation is required, please check your inbox. Redirecting to login...'
         );
         setTimeout(() => {
-          router.push(`/login?registered=true${redirectUrl !== '/profile' ? `&redirect=${encodeURIComponent(redirectUrl)}` : ''}`);
+          router.push(
+            `/login?registered=true${redirectUrl !== '/profile' ? `&redirect=${encodeURIComponent(redirectUrl)}` : ''}`
+          );
         }, 2000);
       }
     } catch (err: any) {
@@ -108,6 +167,8 @@ function SignupContent() {
       setLoading(false);
     }
   };
+
+  const formDisabled = checkingAuthStatus || !authEnabled;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -139,7 +200,14 @@ function SignupContent() {
 
         {/* Form Card */}
         <div className="mt-8">
-          <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-5">
+            {!authEnabled && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5 font-medium">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                <span>{authDisabledMessage}</span>
+              </div>
+            )}
+
             {successMsg && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
@@ -147,7 +215,7 @@ function SignupContent() {
               </div>
             )}
 
-            {errorMsg && (
+            {errorMsg && authEnabled && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span>{errorMsg}</span>
@@ -162,6 +230,8 @@ function SignupContent() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 leftIcon={<User className="w-4 h-4" />}
+                disabled={formDisabled}
+                className={formDisabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : undefined}
                 required
               />
 
@@ -172,6 +242,8 @@ function SignupContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 leftIcon={<Mail className="w-4 h-4" />}
+                disabled={formDisabled}
+                className={formDisabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : undefined}
                 required
               />
 
@@ -182,6 +254,8 @@ function SignupContent() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 leftIcon={<Lock className="w-4 h-4" />}
+                disabled={formDisabled}
+                className={formDisabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : undefined}
                 required
               />
 
@@ -192,11 +266,14 @@ function SignupContent() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 leftIcon={<Lock className="w-4 h-4" />}
+                disabled={formDisabled}
+                className={formDisabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : undefined}
                 required
               />
 
               <div className="text-[11px] text-slate-500 leading-normal">
-                By signing up, your profile is created with standard member permissions (<span className="font-semibold text-slate-700">role: 'user'</span>).
+                By signing up, your profile is created with standard member permissions (
+                <span className="font-semibold text-slate-700">role: &apos;user&apos;</span>).
               </div>
 
               <Button
@@ -205,8 +282,9 @@ function SignupContent() {
                 size="lg"
                 className="w-full"
                 isLoading={loading}
+                disabled={formDisabled}
               >
-                Create Account
+                {authEnabled ? 'Create Account' : 'Registration Temporarily Disabled'}
               </Button>
             </form>
 

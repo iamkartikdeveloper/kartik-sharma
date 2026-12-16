@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
-import { isUserAdminOrOwner } from '@/lib/auth-helpers';
+import { isUserAdminOrOwner, getUserDisplayInfo } from '@/lib/auth-helpers';
 import { Profile } from '@/types/database';
 import { MOCK_PROFILE } from '@/lib/mock-data';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +43,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
 
   // Editable fields
   const [displayName, setDisplayName] = useState('');
@@ -78,9 +79,11 @@ export default function ProfilePage() {
       }
 
       setUserEmail(session.user.email || '');
+      setAvatarError(false);
 
       const isOwnerOrAdmin = isUserAdminOrOwner(session.user.email);
       const emailConfirmed = !!session.user.email_confirmed_at;
+      const metaDisplay = getUserDisplayInfo(session.user);
 
       // Fetch user profile from public.profiles
       const { data, error } = await supabase
@@ -101,27 +104,40 @@ export default function ProfilePage() {
           ? (data.role === 'admin' ? 'admin' : 'owner')
           : (data.role || 'user');
 
+        const mergedDisplay = getUserDisplayInfo(session.user, data);
         const resolvedProfile: Profile = {
           ...data,
+          display_name: mergedDisplay.displayName,
+          avatar_url: mergedDisplay.avatarUrl,
           role: effectiveRole,
           is_verified: verified,
         };
         setProfile(resolvedProfile);
-        setDisplayName(data.display_name || '');
+        setDisplayName(mergedDisplay.displayName);
         setBio(data.bio || '');
         setSkills((data.skills || []).join(', '));
+
+        // Backfill missing Google metadata (avatar_url / display_name) if profile row lacks it
+        const backfill: Record<string, unknown> = {};
+        if (!data.avatar_url && metaDisplay.avatarUrl) {
+          backfill.avatar_url = metaDisplay.avatarUrl;
+        }
+        if (!data.display_name && metaDisplay.displayName) {
+          backfill.display_name = metaDisplay.displayName;
+        }
+        if (Object.keys(backfill).length > 0) {
+          backfill.updated_at = new Date().toISOString();
+          await supabase.from('profiles').update(backfill).eq('id', session.user.id);
+        }
       } else {
         // Provision fallback object if trigger was delayed or profile row not created yet
         const effectiveRole = isOwnerOrAdmin ? 'owner' : 'user';
         const fallbackProfile: Profile = {
           id: session.user.id,
           email: session.user.email,
-          display_name:
-            session.user.user_metadata?.full_name ||
-            session.user.email?.split('@')[0] ||
-            'Kartik Sharma',
-          username: session.user.email?.split('@')[0] || 'kartik',
-          avatar_url: session.user.user_metadata?.avatar_url || null,
+          display_name: metaDisplay.displayName,
+          username: session.user.email?.split('@')[0] || 'developer',
+          avatar_url: metaDisplay.avatarUrl,
           role: effectiveRole,
           is_verified: verified,
           bio: 'Passionate developer learning mobile & web engineering.',
@@ -143,6 +159,7 @@ export default function ProfilePage() {
               email: session.user.email,
               display_name: fallbackProfile.display_name,
               username: fallbackProfile.username,
+              avatar_url: fallbackProfile.avatar_url,
               role: effectiveRole,
               is_verified: verified,
               bio: fallbackProfile.bio,
@@ -182,6 +199,10 @@ export default function ProfilePage() {
       } = await supabase.auth.getSession();
 
       if (session?.user) {
+        const safeRole = isUserAdminOrOwner(session.user.email)
+          ? (profile.role === 'admin' ? 'admin' : 'owner')
+          : 'user';
+
         // Update or upsert user's own profile via RLS
         const { error } = await supabase
           .from('profiles')
@@ -192,7 +213,8 @@ export default function ProfilePage() {
               display_name: displayName.trim(),
               bio: bio.trim(),
               skills: skillsArray,
-              role: profile.role || 'user',
+              avatar_url: profile.avatar_url ?? null,
+              role: safeRole,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'id' }
@@ -210,6 +232,7 @@ export default function ProfilePage() {
         updated_at: new Date().toISOString(),
       });
 
+      window.dispatchEvent(new Event('profile-updated'));
       setSuccessMsg('Profile details updated successfully!');
       setEditing(false);
       setTimeout(() => setSuccessMsg(null), 4000);
@@ -324,14 +347,19 @@ export default function ProfilePage() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
             {/* Avatar */}
             <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-indigo-600 to-sky-500 p-0.5 shadow-sm shrink-0">
-              <img
-                src={
-                  profile?.avatar_url ||
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400'
-                }
-                alt={profile?.display_name || 'Profile Avatar'}
-                className="w-full h-full object-cover rounded-[14px] bg-slate-100"
-              />
+              {profile?.avatar_url && !avatarError ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile?.display_name || 'Profile Avatar'}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="w-full h-full object-cover rounded-[14px] bg-slate-100"
+                />
+              ) : (
+                <div className="w-full h-full rounded-[14px] bg-slate-100 flex items-center justify-center text-indigo-600">
+                  <User className="w-9 h-9" />
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">

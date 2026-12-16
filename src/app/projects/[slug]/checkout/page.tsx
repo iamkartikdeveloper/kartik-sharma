@@ -98,7 +98,18 @@ export default async function CheckoutPage({ params, searchParams }: CheckoutPag
     <CheckoutClient
       project={project}
       version={selectedVersion}
-      user={user ? { id: user.id, email: user.email || '', name: user.user_metadata?.full_name || '' } : null}
+      user={
+        user
+          ? {
+              id: user.id,
+              email: user.email || '',
+              name:
+                user.user_metadata?.full_name ||
+                user.user_metadata?.name ||
+                '',
+            }
+          : null
+      }
       alreadyPurchased={alreadyPurchased}
       existingPendingOrder={existingPendingOrder}
     />

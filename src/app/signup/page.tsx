@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase/client';
 import { DEFAULT_AUTH_DISABLED_MESSAGE } from '@/lib/site-auth-settings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { GoogleAuthButton, AuthOrDivider } from '@/components/auth/GoogleAuthButton';
 import {
   Mail,
   Lock,
@@ -42,6 +43,7 @@ function SignupContent() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -168,7 +170,7 @@ function SignupContent() {
     }
   };
 
-  const formDisabled = checkingAuthStatus || !authEnabled;
+  const formDisabled = checkingAuthStatus || !authEnabled || oauthLoading;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -221,6 +223,20 @@ function SignupContent() {
                 <span>{errorMsg}</span>
               </div>
             )}
+
+            <GoogleAuthButton
+              disabled={checkingAuthStatus || loading}
+              authEnabled={authEnabled}
+              authDisabledMessage={authDisabledMessage}
+              onAuthDisabledDetected={(msg) => {
+                setAuthEnabled(false);
+                setAuthDisabledMessage(msg);
+              }}
+              onError={(msg) => setErrorMsg(msg || null)}
+              onLoadingChange={setOauthLoading}
+            />
+
+            <AuthOrDivider />
 
             <form onSubmit={handleSignup} className="space-y-4">
               <Input

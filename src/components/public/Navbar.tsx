@@ -19,7 +19,7 @@ import {
   ExternalLink,
   LogIn,
 } from 'lucide-react';
-import { isUserAdminOrOwner } from '@/lib/auth-helpers';
+import { isUserAdminOrOwner, getUserDisplayInfo } from '@/lib/auth-helpers';
 import { YouTubeIcon } from '@/components/ui/Icons';
 
 export function Navbar() {
@@ -28,6 +28,9 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [isOwnerAdmin, setIsOwnerAdmin] = useState(false);
+  const [displayName, setDisplayName] = useState<string>('Profile');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
 
   // Hide public navbar on admin pages
   const isAdminPage = pathname.startsWith('/admin');
@@ -41,25 +44,41 @@ export function Navbar() {
 
       if (!sessionUser) {
         setIsOwnerAdmin(false);
+        setDisplayName('Profile');
+        setAvatarUrl(null);
+        setAvatarError(false);
         return;
       }
 
-      if (isUserAdminOrOwner(sessionUser.email)) {
+      const metaDisplay = getUserDisplayInfo(sessionUser);
+      setDisplayName(metaDisplay.displayName);
+      setAvatarUrl(metaDisplay.avatarUrl);
+      setAvatarError(false);
+
+      const emailAdmin = isUserAdminOrOwner(sessionUser.email);
+      if (emailAdmin) {
         setIsOwnerAdmin(true);
-        return;
       }
 
       try {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('role')
+          .select('role, display_name, avatar_url')
           .eq('id', sessionUser.id)
           .maybeSingle();
 
         if (!active) return;
-        setIsOwnerAdmin(profile?.role === 'admin' || profile?.role === 'owner');
+
+        const merged = getUserDisplayInfo(sessionUser, profile);
+        setDisplayName(merged.displayName);
+        setAvatarUrl(merged.avatarUrl);
+        setAvatarError(false);
+
+        if (!emailAdmin) {
+          setIsOwnerAdmin(profile?.role === 'admin' || profile?.role === 'owner');
+        }
       } catch {
-        if (active) setIsOwnerAdmin(false);
+        if (active && !emailAdmin) setIsOwnerAdmin(false);
       }
     };
 
@@ -71,9 +90,17 @@ export function Navbar() {
       resolveAdminState(session?.user ?? null);
     });
 
+    const handleProfileUpdated = () => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        resolveAdminState(session?.user ?? null);
+      });
+    };
+    window.addEventListener('profile-updated', handleProfileUpdated);
+
     return () => {
       active = false;
       authListener.subscription.unsubscribe();
+      window.removeEventListener('profile-updated', handleProfileUpdated);
     };
   }, []);
 
@@ -189,17 +216,25 @@ export function Navbar() {
           {user ? (
             <Link
               href="/profile"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition-colors"
-              title="View Profile"
+              className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition-colors"
+              title={`${displayName} — View Profile`}
             >
-              {isOwnerAdmin || user.email_confirmed_at ? (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              {avatarUrl && !avatarError ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="w-6 h-6 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                />
+              ) : isOwnerAdmin || user.email_confirmed_at ? (
+                <ShieldCheck className="w-4 h-4 ml-1 text-emerald-600 shrink-0" />
               ) : (
-                <User className="w-3.5 h-3.5 text-indigo-600" />
+                <User className="w-4 h-4 ml-1 text-indigo-600 shrink-0" />
               )}
-              <span>Profile</span>
+              <span className="max-w-[120px] truncate">{displayName}</span>
               {(isOwnerAdmin || user.email_confirmed_at) && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
               )}
             </Link>
           ) : (
@@ -239,11 +274,21 @@ export function Navbar() {
           {user ? (
             <Link
               href="/profile"
-              className="p-2 rounded-lg text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
-              title="Profile"
+              className="p-1.5 rounded-lg text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors flex items-center"
+              title={displayName}
               aria-label="My Profile"
             >
-              <User className="w-5 h-5" />
+              {avatarUrl && !avatarError ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="w-7 h-7 rounded-full object-cover border border-slate-200 bg-white"
+                />
+              ) : (
+                <User className="w-5 h-5" />
+              )}
             </Link>
           ) : (
             <Link
@@ -311,10 +356,20 @@ export function Navbar() {
               <Link
                 href="/profile"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-700"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-700"
               >
-                <User className="w-4 h-4" />
-                <span>My Profile</span>
+                {avatarUrl && !avatarError ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="w-5 h-5 rounded-full object-cover border border-indigo-200 bg-white shrink-0"
+                  />
+                ) : (
+                  <User className="w-4 h-4 shrink-0" />
+                )}
+                <span className="max-w-[180px] truncate">{displayName}</span>
               </Link>
             ) : (
               <Link

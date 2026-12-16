@@ -65,3 +65,60 @@ export function getEffectiveRole(
 
   return 'user';
 }
+
+export interface UserMetadataLike {
+  full_name?: string | null;
+  name?: string | null;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  picture?: string | null;
+  [key: string]: unknown;
+}
+
+export interface AuthUserLike {
+  email?: string | null;
+  user_metadata?: UserMetadataLike | null;
+}
+
+export interface ProfileDisplayLike {
+  display_name?: string | null;
+  avatar_url?: string | null;
+  email?: string | null;
+}
+
+/**
+ * Resolves a user's display name and avatar URL from their profile row and
+ * Supabase Auth metadata (including Google OAuth `full_name`/`name` and
+ * `avatar_url`/`picture`).
+ */
+export function getUserDisplayInfo(
+  user?: AuthUserLike | null,
+  profile?: ProfileDisplayLike | null
+): { displayName: string; avatarUrl: string | null; email: string } {
+  const meta = user?.user_metadata || {};
+  const email = user?.email || profile?.email || '';
+  const emailPrefix = email ? email.split('@')[0] : '';
+
+  const metaName =
+    (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+    (typeof meta.name === 'string' && meta.name.trim()) ||
+    (typeof meta.display_name === 'string' && meta.display_name.trim()) ||
+    '';
+
+  const profileName =
+    (typeof profile?.display_name === 'string' && profile.display_name.trim()) || '';
+
+  const displayName = profileName || metaName || emailPrefix || 'Developer';
+
+  const metaAvatar =
+    (typeof meta.avatar_url === 'string' && meta.avatar_url.trim()) ||
+    (typeof meta.picture === 'string' && meta.picture.trim()) ||
+    null;
+
+  const profileAvatar =
+    (typeof profile?.avatar_url === 'string' && profile.avatar_url.trim()) || null;
+
+  const avatarUrl = profileAvatar || metaAvatar;
+
+  return { displayName, avatarUrl, email };
+}

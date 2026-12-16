@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase/client';
 import { DEFAULT_AUTH_DISABLED_MESSAGE } from '@/lib/site-auth-settings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { GoogleAuthButton, AuthOrDivider } from '@/components/auth/GoogleAuthButton';
 import { Mail, Lock, AlertCircle, ArrowLeft, UserCheck, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 export default function LoginPage() {
@@ -27,11 +28,13 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/profile';
   const registeredMsg = searchParams.get('registered');
+  const oauthErrorParam = searchParams.get('error');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(oauthErrorParam);
 
   // Public auth availability toggle state
   const [authEnabled, setAuthEnabled] = useState(true);
@@ -113,7 +116,7 @@ function LoginContent() {
     }
   };
 
-  const formDisabled = checkingAuthStatus || !authEnabled;
+  const formDisabled = checkingAuthStatus || !authEnabled || oauthLoading;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -166,6 +169,20 @@ function LoginContent() {
                 <span>{errorMsg}</span>
               </div>
             )}
+
+            <GoogleAuthButton
+              disabled={checkingAuthStatus || loading}
+              authEnabled={authEnabled}
+              authDisabledMessage={authDisabledMessage}
+              onAuthDisabledDetected={(msg) => {
+                setAuthEnabled(false);
+                setAuthDisabledMessage(msg);
+              }}
+              onError={(msg) => setErrorMsg(msg || null)}
+              onLoadingChange={setOauthLoading}
+            />
+
+            <AuthOrDivider />
 
             <form onSubmit={handleLogin} className="space-y-4">
               <Input

@@ -22,30 +22,32 @@ import { cn } from '@/lib/utils/cn';
 
 import { MOCK_PROFILE, MOCK_CATEGORIES, MOCK_TUTORIALS, MOCK_PROJECTS } from '@/lib/mock-data';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function HomePage() {
   const supabase = createServerClient();
 
-  // Fetch Profile data
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  // Fetch Website Settings
-  const { data: siteSettings } = await supabase
-    .from('website_settings')
-    .select('setting_value')
-    .eq('setting_key', 'site_config')
-    .maybeSingle();
-
-  // Fetch Featured & Latest Published Tutorials
-  const { data: tutorials } = await supabase
-    .from('tutorials')
-    .select(`
+  const [
+    { data: profile },
+    { data: siteSettings },
+    { data: tutorials },
+    { data: projects },
+    { data: categories },
+  ] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('display_name, avatar_url, skills')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('website_settings')
+      .select('setting_value')
+      .eq('setting_key', 'site_config')
+      .maybeSingle(),
+    supabase
+      .from('tutorials')
+      .select(`
       id,
       title,
       slug,
@@ -58,17 +60,22 @@ export default async function HomePage() {
       published_at,
       category:categories(name, slug)
     `)
-    .eq('status', 'published')
-    .order('published_at', { ascending: false })
-    .limit(6);
-
-  // Fetch Latest 4 Published Projects / Apps ordered by newest first
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('status', 'published')
-    .order('created_at', { ascending: false })
-    .limit(4);
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(6),
+    supabase
+      .from('projects')
+      .select(
+        'id, title, slug, short_description, description, icon_url, banner_url, thumbnail_url, latest_version, is_mod, platform, pricing_type, price, downloads_enabled'
+      )
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+      .limit(4),
+    supabase
+      .from('categories')
+      .select('id, name, slug, description, icon')
+      .limit(6),
+  ]);
 
   // Fetch version pricing metadata so FREE / PAID / FREE + PAID badges match marketplace rules
   const versionMap: Record<string, { hasPaid: boolean; hasFree: boolean }> = {};
@@ -95,12 +102,6 @@ export default async function HomePage() {
       // Fall back safely to project-level pricing flags
     }
   }
-
-  // Fetch Categories
-  const { data: categories } = await supabase
-    .from('categories')
-    .select('id, name, slug, description, icon')
-    .limit(6);
 
   const activeProfile = profile || MOCK_PROFILE;
   const activeTutorials =
@@ -226,6 +227,7 @@ export default async function HomePage() {
                     'http://cdn-icons-png.flaticon.com/512/9131/9131549.png'
                   }
                   alt={activeProfile.display_name || 'Kartik Sharma'}
+                  decoding="async"
                   className="w-full h-full rounded-full object-cover border-2 border-white"
                 />
               </div>
@@ -451,6 +453,8 @@ export default async function HomePage() {
                       'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=800'
                     }
                     alt={tutorial.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="absolute top-3 left-3">
@@ -544,6 +548,8 @@ export default async function HomePage() {
                       <img
                         src={coverSrc}
                         alt={`${project.title} preview`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </Link>
@@ -565,6 +571,8 @@ export default async function HomePage() {
                           <img
                             src={iconSrc}
                             alt={project.title}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover rounded-[14px]"
                           />
                         </Link>

@@ -3,13 +3,21 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
-import { MarkdownEditor } from '@/components/ui/MarkdownEditor';
-import { MarkdownRenderer } from '@/components/public/MarkdownRenderer';
 import { YouTubeEmbed } from '@/components/ui/YouTubeEmbed';
+
+const MarkdownEditor = dynamic(
+  () => import('@/components/ui/MarkdownEditor').then((mod) => mod.MarkdownEditor),
+  { ssr: false }
+);
+const MarkdownRenderer = dynamic(
+  () => import('@/components/public/MarkdownRenderer').then((mod) => mod.MarkdownRenderer),
+  { ssr: false }
+);
 import { slugify } from '@/lib/utils/slugify';
 import { normalizeMarkdown } from '@/lib/utils/markdown';
 import { calculateReadingTime } from '@/lib/utils/reading-time';

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { isUserAdminOrOwner } from '@/lib/auth-helpers';
 import {
@@ -29,24 +29,30 @@ import { cn } from '@/lib/utils/cn';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isLoginPage = pathname === '/admin/login';
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isLoginPage);
   const [isAdmin, setIsAdmin] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const verifiedRef = useRef(false);
 
   useEffect(() => {
     if (isLoginPage) {
       setLoading(false);
+      verifiedRef.current = false;
       return;
     }
 
-    checkAdmin();
+    if (!verifiedRef.current) {
+      checkAdmin();
+    }
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) {
-        window.location.href = '/';
-      } else {
+        verifiedRef.current = false;
+        router.replace('/');
+      } else if (event === 'SIGNED_IN' && !verifiedRef.current) {
         checkAdmin();
       }
     });
@@ -54,7 +60,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => {
       authListener.subscription.unsubscribe();
     };
-  }, [pathname]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoginPage]);
 
   const checkAdmin = async () => {
     try {
@@ -63,56 +70,58 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       } = await supabase.auth.getSession();
 
       if (!session) {
-        window.location.href = '/';
+        router.replace('/');
         return;
       }
 
       // Check if user is pre-authorized admin/owner
       if (isUserAdminOrOwner(session.user.email)) {
+        verifiedRef.current = true;
         setIsAdmin(true);
         setLoading(false);
         return;
       }
 
-      // Verify admin/owner role in public.profiles table
-      const { data: profileRecord } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', session.user.id)
-        .maybeSingle();
+      // Verify admin/owner role in public.profiles & legacy admin_users in parallel
+      const [profileRes, legacyRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', session.user.id)
+          .maybeSingle(),
+        supabase
+          .from('admin_users')
+          .select('role')
+          .eq('user_id', session.user.id)
+          .maybeSingle(),
+      ]);
 
-      if (profileRecord?.role === 'admin' || profileRecord?.role === 'owner') {
-        setIsAdmin(true);
-        setLoading(false);
-        return;
-      }
-
-      // Fallback check on admin_users table
-      const { data: legacyAdmin } = await supabase
-        .from('admin_users')
-        .select('role')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (legacyAdmin) {
+      if (
+        profileRes.data?.role === 'admin' ||
+        profileRes.data?.role === 'owner' ||
+        legacyRes.data
+      ) {
+        verifiedRef.current = true;
         setIsAdmin(true);
         setLoading(false);
         return;
       }
 
       // Unauthorized / non-admin user redirected safely to Home
-      window.location.href = '/';
+      router.replace('/');
     } catch (err) {
       console.error('Admin check error:', err);
-      window.location.href = '/';
+      router.replace('/');
     } finally {
       setLoading(false);
     }
   };
 
   const handleSignOut = async () => {
+    verifiedRef.current = false;
     await supabase.auth.signOut();
-    window.location.href = '/admin/login';
+    router.replace('/admin/login');
+    router.refresh();
   };
 
   if (isLoginPage) {

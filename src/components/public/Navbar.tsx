@@ -37,9 +37,15 @@ export function Navbar() {
 
   useEffect(() => {
     let active = true;
+    let lastResolvedUserId: string | null | undefined = undefined;
 
-    const resolveAdminState = async (sessionUser: any) => {
+    const resolveAdminState = async (sessionUser: any, forceProfileRefresh = false) => {
       if (!active) return;
+      const incomingId = sessionUser?.id ?? null;
+      if (!forceProfileRefresh && lastResolvedUserId === incomingId) {
+        return;
+      }
+      lastResolvedUserId = incomingId;
       setUser(sessionUser);
 
       if (!sessionUser) {
@@ -82,17 +88,17 @@ export function Navbar() {
       }
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       resolveAdminState(session?.user ?? null);
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
       resolveAdminState(session?.user ?? null);
     });
 
     const handleProfileUpdated = () => {
       supabase.auth.getSession().then(({ data: { session } }) => {
-        resolveAdminState(session?.user ?? null);
+        resolveAdminState(session?.user ?? null, true);
       });
     };
     window.addEventListener('profile-updated', handleProfileUpdated);
@@ -224,6 +230,7 @@ export function Navbar() {
                   src={avatarUrl}
                   alt={displayName}
                   referrerPolicy="no-referrer"
+                  decoding="async"
                   onError={() => setAvatarError(true)}
                   className="w-6 h-6 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
                 />
@@ -283,6 +290,7 @@ export function Navbar() {
                   src={avatarUrl}
                   alt={displayName}
                   referrerPolicy="no-referrer"
+                  decoding="async"
                   onError={() => setAvatarError(true)}
                   className="w-7 h-7 rounded-full object-cover border border-slate-200 bg-white"
                 />
@@ -363,6 +371,7 @@ export function Navbar() {
                     src={avatarUrl}
                     alt={displayName}
                     referrerPolicy="no-referrer"
+                    decoding="async"
                     onError={() => setAvatarError(true)}
                     className="w-5 h-5 rounded-full object-cover border border-indigo-200 bg-white shrink-0"
                   />

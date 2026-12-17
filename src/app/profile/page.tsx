@@ -247,10 +247,12 @@ export default function ProfilePage() {
   const handleSignOut = async () => {
     try {
       await supabase.auth.signOut();
-      window.location.href = '/login';
+      router.replace('/login');
+      router.refresh();
     } catch (err) {
       console.error('Sign out error:', err);
-      window.location.href = '/';
+      router.replace('/');
+      router.refresh();
     }
   };
 

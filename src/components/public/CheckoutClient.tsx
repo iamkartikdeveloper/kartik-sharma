@@ -389,6 +389,7 @@ export function CheckoutClient({
                 <img
                   src={iconUrl}
                   alt={project.title}
+                  decoding="async"
                   className="w-16 h-16 rounded-2xl object-cover border border-slate-200 shrink-0"
                 />
                 <div className="min-w-0 space-y-1">
@@ -694,6 +695,8 @@ export function CheckoutClient({
                             <img
                               src={methods.upi_qr_url}
                               alt="UPI Payment QR Code"
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-contain rounded-xl"
                             />
                           </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { createServerClient } from '@/lib/supabase/server';
@@ -11,19 +11,28 @@ interface ProjectPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: ProjectPageProps): Promise<Metadata> {
-  const { slug } = await params;
+const getPublicProjectBySlug = cache(async (slug: string): Promise<Project | null> => {
   const supabase = createServerClient();
-
-  let projectData: any = null;
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('projects')
-      .select('title, description, short_description, icon_url, banner_url, thumbnail_url')
+      .select(
+        'id, title, slug, description, short_description, content, package_name, publisher, category, platform, app_size, latest_version, release_date, pricing_type, price, is_mod, downloads_enabled, total_downloads, mod_info, whats_new, icon_url, banner_url, thumbnail_url, screenshots, technologies, github_url, demo_url, original_url, is_featured, status, display_order, created_at, updated_at'
+      )
       .eq('slug', slug)
       .maybeSingle();
-    projectData = data;
+
+    if (!error && data) {
+      return data as Project;
+    }
   } catch {}
+  return null;
+});
+
+export async function generateMetadata({ params }: ProjectPageProps): Promise<Metadata> {
+  const { slug } = await params;
+
+  let projectData: any = await getPublicProjectBySlug(slug);
 
   if (!projectData) {
     projectData = MOCK_PROJECTS.find((p) => p.slug === slug);
@@ -55,78 +64,88 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProjectDetailPage({ params }: ProjectPageProps) {
   const { slug } = await params;
-  const { supabase, user } = await getAuthenticatedUser();
+  const [{ supabase, user }, cachedPublicProject] = await Promise.all([
+    getAuthenticatedUser(),
+    getPublicProjectBySlug(slug),
+  ]);
 
-  let project: Project | null = null;
+  let project: Project | null = cachedPublicProject;
   let versions: ProjectVersion[] = [];
   let purchasedVersionIds: string[] = [];
   let pendingVersionIds: string[] = [];
 
   try {
-    const { data: projData, error: projErr } = await supabase
-      .from('projects')
-      .select('*')
-      .eq('slug', slug)
-      .maybeSingle();
+    // Fallback to auth-scoped client if project is a draft previewed by an authenticated admin
+    if (!project && user) {
+      const { data: projData, error: projErr } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('slug', slug)
+        .maybeSingle();
+      if (!projErr && projData) {
+        project = projData as Project;
+      }
+    }
 
-    if (!projErr && projData) {
-      project = projData as Project;
+    if (project) {
+      const versionPromise = supabase
+        .from('project_versions')
+        .select(
+          'id, project_id, version_name, version_number, version_type, file_size, architecture, root_requirement, pricing_type, price, downloads_enabled, changelog, release_date, is_latest, status, display_order, created_at'
+        )
+        .eq('project_id', project.id)
+        .eq('status', 'published')
+        .order('display_order', { ascending: true })
+        .order('created_at', { ascending: false });
 
-      // Fetch published versions from database
-      try {
-        const { data: verData, error: verErr } = await supabase
-          .from('project_versions')
-          .select(
-            'id, project_id, version_name, version_number, version_type, file_size, architecture, root_requirement, pricing_type, price, downloads_enabled, changelog, release_date, is_latest, status, display_order, created_at'
-          )
-          .eq('project_id', project.id)
-          .eq('status', 'published')
-          .order('display_order', { ascending: true })
-          .order('created_at', { ascending: false });
+      if (user) {
+        const [verRes, purchasesRes, ordersRes] = await Promise.all([
+          versionPromise,
+          supabase
+            .from('user_purchases')
+            .select('version_id')
+            .eq('user_id', user.id)
+            .eq('project_id', project.id)
+            .eq('status', 'active'),
+          supabase
+            .from('orders')
+            .select('version_id, status')
+            .eq('user_id', user.id)
+            .eq('project_id', project.id)
+            .in('status', ['SUCCESS', 'VERIFYING']),
+        ]);
 
-        if (!verErr && verData && verData.length > 0) {
-          // Strip raw download_url & file_path so paid URLs never appear in client HTML/props
-          versions = verData.map((v: any) => ({
+        if (!verRes.error && verRes.data && verRes.data.length > 0) {
+          versions = verRes.data.map((v: any) => ({
             ...v,
             download_url: '',
             file_path: null,
           }));
         }
-      } catch (e) {
-        console.warn('Could not fetch project versions from DB:', e);
-      }
 
-      // Fetch authenticated user's purchase entitlements & pending manual orders
-      if (user) {
-        try {
-          const { data: purchases } = await supabase
-            .from('user_purchases')
-            .select('version_id')
-            .eq('user_id', user.id)
-            .eq('project_id', project.id)
-            .eq('status', 'active');
+        if (purchasesRes.data) {
+          purchasedVersionIds = purchasesRes.data.map((p: any) => p.version_id);
+        }
 
-          if (purchases) {
-            purchasedVersionIds = purchases.map((p: any) => p.version_id);
-          }
-
-          const { data: orders } = await supabase
-            .from('orders')
-            .select('version_id, status')
-            .eq('user_id', user.id)
-            .eq('project_id', project.id)
-            .in('status', ['SUCCESS', 'VERIFYING']);
-
-          if (orders) {
-            orders.forEach((o: any) => {
-              if (o.status === 'SUCCESS' && !purchasedVersionIds.includes(o.version_id)) {
-                purchasedVersionIds.push(o.version_id);
-              } else if (o.status === 'VERIFYING' && !pendingVersionIds.includes(o.version_id)) {
-                pendingVersionIds.push(o.version_id);
-              }
-            });
-          }
-        } catch {}
+        if (ordersRes.data) {
+          ordersRes.data.forEach((o: any) => {
+            if (o.status === 'SUCCESS' && !purchasedVersionIds.includes(o.version_id)) {
+              purchasedVersionIds.push(o.version_id);
+            } else if (o.status === 'VERIFYING' && !pendingVersionIds.includes(o.version_id)) {
+              pendingVersionIds.push(o.version_id);
+            }
+          });
+        }
+      } else {
+        const verRes = await versionPromise;
+        if (!verRes.error && verRes.data && verRes.data.length > 0) {
+          // Strip raw download_url & file_path so paid URLs never appear in client HTML/props
+          versions = verRes.data.map((v: any) => ({
+            ...v,
+            download_url: '',
+            file_path: null,
+          }));
+        }
       }
     }
   } catch {}

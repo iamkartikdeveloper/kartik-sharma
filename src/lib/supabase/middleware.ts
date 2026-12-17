@@ -7,6 +7,41 @@ export async function updateSession(request: NextRequest) {
     request,
   });
 
+  const pathname = request.nextUrl.pathname;
+  const isAdminRoute = pathname.startsWith('/admin');
+  const isProfileRoute = pathname.startsWith('/profile');
+  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const isProtectedOrAuthRoute = isAdminRoute || isProfileRoute || isAuthPage;
+  const isAuthAwareDynamicRoute =
+    pathname.startsWith('/projects/') ||
+    pathname.startsWith('/api/payments') ||
+    pathname.startsWith('/api/admin');
+
+  const hasSupabaseAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith('sb-') && cookie.name.includes('auth-token'));
+
+  // Fast-path public routes and unauthenticated visitors to avoid a Supabase Auth network roundtrip on every navigation/prefetch
+  if (!isProtectedOrAuthRoute && (!isAuthAwareDynamicRoute || !hasSupabaseAuthCookie)) {
+    return supabaseResponse;
+  }
+
+  // Unauthenticated visitors with no session cookie hitting /admin/* or /profile/* can redirect immediately
+  if (!hasSupabaseAuthCookie) {
+    if (isAdminRoute && pathname !== '/admin/login') {
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
+      return NextResponse.redirect(url);
+    }
+    if (isProfileRoute) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/login';
+      url.searchParams.set('redirect', pathname);
+      return NextResponse.redirect(url);
+    }
+    return supabaseResponse;
+  }
+
   const supabaseUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.NEXTPUBLICSUPABASE_URL ||
@@ -55,8 +90,6 @@ export async function updateSession(request: NextRequest) {
     // If Supabase is unreachable or session invalid
     user = null;
   }
-
-  const pathname = request.nextUrl.pathname;
 
   // 1. ADMIN ROUTES PROTECTION (/admin/*)
   if (pathname.startsWith('/admin')) {

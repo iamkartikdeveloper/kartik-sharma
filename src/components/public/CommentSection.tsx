@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase/client';
 import { Comment } from '@/types/database';
 import { formatDate } from '@/lib/utils/reading-time';
 import { isUserAdminOrOwner } from '@/lib/auth-helpers';
+import { getCachedValue, setCachedValue, invalidateCachePrefix } from '@/lib/utils/client-cache';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
@@ -32,17 +33,27 @@ export function CommentSection({ tutorialId }: CommentSectionProps) {
   }, [tutorialId]);
 
   const fetchComments = async () => {
+    const cacheKey = `comments:${tutorialId}`;
+    const cached = getCachedValue<Comment[]>(cacheKey);
+    if (cached) {
+      setComments(cached);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const { data, error } = await supabase
         .from('comments')
-        .select('*')
+        .select('id, tutorial_id, author_name, author_email, content, status, created_at')
         .eq('tutorial_id', tutorialId)
         .eq('status', 'approved')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setComments(data || []);
+      const rows = data || [];
+      setCachedValue(cacheKey, rows, 60_000);
+      setComments(rows);
     } catch (err) {
       console.error('Error fetching comments:', err);
     } finally {
@@ -75,6 +86,7 @@ export function CommentSection({ tutorialId }: CommentSectionProps) {
 
       if (error) throw error;
 
+      invalidateCachePrefix(`comments:${tutorialId}`);
       setSuccessMsg(true);
       setName('');
       setEmail('');

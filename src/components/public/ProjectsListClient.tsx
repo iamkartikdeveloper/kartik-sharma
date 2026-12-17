@@ -369,6 +369,7 @@ export function ProjectsListClient({ initialProjects }: { initialProjects: Proje
                           alt={project.title}
                           className="w-full h-full object-cover rounded-[14px]"
                           loading="lazy"
+                          decoding="async"
                         />
                       </div>
                     </Link>

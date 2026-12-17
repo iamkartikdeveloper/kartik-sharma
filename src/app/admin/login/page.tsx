@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Shield, Lock, Mail, AlertCircle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function AdminLoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -94,7 +96,8 @@ export default function AdminLoginPage() {
         }
 
         // Navigate to admin dashboard with cookies transmitted
-        window.location.href = '/admin';
+        router.replace('/admin');
+        router.refresh();
       }
     } catch (err: any) {
       console.error('Login error:', err);

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { DEFAULT_AUTH_DISABLED_MESSAGE } from '@/lib/site-auth-settings';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +25,7 @@ export default function LoginPage() {
 }
 
 function LoginContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/profile';
   const registeredMsg = searchParams.get('registered');
@@ -105,7 +106,8 @@ function LoginContent() {
       if (error) throw error;
 
       if (data?.session) {
-        window.location.href = redirectUrl;
+        router.replace(redirectUrl);
+        router.refresh();
         return;
       }
     } catch (err: any) {

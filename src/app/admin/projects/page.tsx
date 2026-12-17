@@ -2,13 +2,18 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase/client';
 import { Project, ProjectVersion, PricingType } from '@/types/database';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { slugify } from '@/lib/utils/slugify';
-import { ProjectMarkdown } from '@/components/public/ProjectDetailClient';
+
+const ProjectMarkdown = dynamic(
+  () => import('@/components/public/ProjectMarkdown').then((mod) => mod.ProjectMarkdown),
+  { ssr: false }
+);
 import {
   FolderGit2,
   Plus,
@@ -143,32 +148,39 @@ export default function AdminProjectsPage() {
     fetchProjectsAndVersions();
   }, []);
 
+  const triggerRevalidate = (extraPaths: string[] = []) => {
+    fetch('/api/revalidate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: ['/', '/projects', ...extraPaths] }),
+    }).catch(() => {});
+  };
+
   const fetchProjectsAndVersions = async () => {
     try {
       setLoading(true);
-      const { data: projData, error: projErr } = await supabase
-        .from('projects')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [projRes, verRes] = await Promise.all([
+        supabase
+          .from('projects')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('project_versions')
+          .select('*')
+          .order('display_order', { ascending: true }),
+      ]);
 
+      const { data: projData, error: projErr } = projRes;
       if (projErr || !projData || projData.length === 0) {
         setProjects(MOCK_PROJECTS);
       } else {
         setProjects(projData);
       }
 
-      try {
-        const { data: verData, error: verErr } = await supabase
-          .from('project_versions')
-          .select('*')
-          .order('display_order', { ascending: true });
-
-        if (!verErr && verData) {
-          setAllVersions(verData);
-        } else {
-          setAllVersions(MOCK_PROJECTS.flatMap((p) => p.versions || []));
-        }
-      } catch {
+      const { data: verData, error: verErr } = verRes;
+      if (!verErr && verData) {
+        setAllVersions(verData);
+      } else {
         setAllVersions(MOCK_PROJECTS.flatMap((p) => p.versions || []));
       }
     } catch (err) {
@@ -372,6 +384,7 @@ export default function AdminProjectsPage() {
       setProjects((prev) =>
         prev.map((p) => (p.id === proj.id ? { ...p, status: newStatus } : p))
       );
+      triggerRevalidate([`/projects/${proj.slug}`]);
       setSuccessMsg(`Project status changed to ${newStatus}`);
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {
@@ -411,6 +424,7 @@ export default function AdminProjectsPage() {
 
       setProjects((prev) => prev.filter((p) => p.id !== id));
       setAllVersions((prev) => prev.filter((v) => v.project_id !== id));
+      triggerRevalidate();
       setSuccessMsg(`Project "${name}" was deleted successfully.`);
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {
@@ -672,6 +686,7 @@ export default function AdminProjectsPage() {
         }
       }
 
+      triggerRevalidate([`/projects/${slug}`]);
       setSuccessMsg(`Project "${title}" and ${versions.length} versions saved successfully!`);
       setTimeout(() => setSuccessMsg(null), 4000);
 
@@ -917,6 +932,8 @@ export default function AdminProjectsPage() {
                           <img
                             src={icon}
                             alt={proj.title}
+                            loading="lazy"
+                            decoding="async"
                             className="w-11 h-11 rounded-xl object-cover border border-slate-200 bg-slate-100 shrink-0 shadow-2xs"
                           />
                           <div className="min-w-0">
@@ -1502,7 +1519,7 @@ export default function AdminProjectsPage() {
                     <div className="flex flex-col sm:flex-row items-center gap-5">
                       <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border border-slate-200 p-0.5 shadow-sm shrink-0">
                         {iconUrl ? (
-                          <img src={iconUrl} alt="Icon" className="w-full h-full object-cover rounded-[14px]" />
+                          <img src={iconUrl} alt="Icon" loading="lazy" decoding="async" className="w-full h-full object-cover rounded-[14px]" />
                         ) : (
                           <div className="w-full h-full bg-slate-100 rounded-[14px] flex items-center justify-center text-slate-400">
                             <ImageIcon className="w-6 h-6" />
@@ -1561,7 +1578,7 @@ export default function AdminProjectsPage() {
                     </h3>
                     {bannerUrl && (
                       <div className="w-full h-36 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 relative">
-                        <img src={bannerUrl} alt="Banner" className="w-full h-full object-cover" />
+                        <img src={bannerUrl} alt="Banner" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                         <button
                           type="button"
                           onClick={() => setBannerUrl('')}
@@ -1661,7 +1678,7 @@ export default function AdminProjectsPage() {
                             key={idx}
                             className="relative group rounded-xl overflow-hidden bg-slate-100 border border-slate-200 aspect-video"
                           >
-                            <img src={sUrl} alt={`Shot ${idx + 1}`} className="w-full h-full object-cover" />
+                            <img src={sUrl} alt={`Shot ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 text-white">
                               {idx > 0 && (
                                 <button

@@ -25,12 +25,14 @@ export const metadata: Metadata = {
     'Learn about Kartik Sharma, a Senior Mobile Engineer & Technical Educator with 5+ years of experience building production Android and Flutter apps and teaching 100K+ developers worldwide.',
 };
 
+export const revalidate = 300;
+
 export default async function AboutPage() {
   const supabase = createServerClient();
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('*')
+    .select('display_name, bio, avatar_url, skills')
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -146,6 +148,7 @@ export default async function AboutPage() {
                   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=600'
                 }
                 alt="Kartik Sharma"
+                decoding="async"
                 className="w-full h-full object-cover rounded-[14px]"
               />
             </div>

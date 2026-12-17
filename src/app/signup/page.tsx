@@ -134,7 +134,8 @@ function SignupContent() {
       if (error) throw error;
 
       if (data?.session) {
-        window.location.href = redirectUrl;
+        router.replace(redirectUrl);
+        router.refresh();
         return;
       } else if (data?.user) {
         if (data.user.identities && data.user.identities.length === 0) {

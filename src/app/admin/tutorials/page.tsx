@@ -217,6 +217,8 @@ export default function AdminTutorialsPage() {
                         <img
                           src={tut.thumbnail_url || 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=200'}
                           alt={tut.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-14 h-9 rounded-lg object-cover bg-slate-100 shrink-0 border border-slate-200"
                         />
                         <div className="space-y-0.5">

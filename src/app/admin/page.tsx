@@ -48,11 +48,35 @@ export default function AdminDashboardPage() {
     try {
       setLoading(true);
 
-      // Fetch tutorials counts
-      const { data: allTutorials, error: tutErr } = await supabase
-        .from('tutorials')
-        .select('id, title, slug, status, published_at, created_at, difficulty')
-        .order('created_at', { ascending: false });
+      const [
+        { data: allTutorials, error: tutErr },
+        { count: projectCount },
+        { data: unreadMsgData },
+        { count: pendingCommCount },
+        { count: subCount },
+      ] = await Promise.all([
+        supabase
+          .from('tutorials')
+          .select('id, title, slug, status, published_at, created_at, difficulty')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('projects')
+          .select('id', { count: 'exact', head: true }),
+        supabase
+          .from('contact_messages')
+          .select('id, name, email, subject, created_at, status')
+          .eq('status', 'unread')
+          .order('created_at', { ascending: false })
+          .limit(5),
+        supabase
+          .from('comments')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+        supabase
+          .from('newsletter_subscribers')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'active'),
+      ]);
 
       if (tutErr && (tutErr.code === 'PGRST205' || tutErr.message.includes('schema cache'))) {
         setTableSetupNeeded(true);
@@ -61,31 +85,6 @@ export default function AdminDashboardPage() {
       const totalTutorials = allTutorials?.length || 0;
       const publishedTutorials = allTutorials?.filter((t) => t.status === 'published').length || 0;
       const draftTutorials = allTutorials?.filter((t) => t.status === 'draft').length || 0;
-
-      // Fetch projects count
-      const { count: projectCount } = await supabase
-        .from('projects')
-        .select('*', { count: 'exact', head: true });
-
-      // Fetch unread messages count
-      const { data: unreadMsgData } = await supabase
-        .from('contact_messages')
-        .select('id, name, email, subject, created_at, status')
-        .eq('status', 'unread')
-        .order('created_at', { ascending: false })
-        .limit(5);
-
-      // Fetch pending comments count
-      const { count: pendingCommCount } = await supabase
-        .from('comments')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending');
-
-      // Fetch subscribers count
-      const { count: subCount } = await supabase
-        .from('newsletter_subscribers')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'active');
 
       setStats({
         totalTutorials,

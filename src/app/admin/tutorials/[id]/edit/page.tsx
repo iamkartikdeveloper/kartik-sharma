@@ -3,13 +3,21 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
-import { MarkdownEditor } from '@/components/ui/MarkdownEditor';
-import { MarkdownRenderer } from '@/components/public/MarkdownRenderer';
 import { YouTubeEmbed } from '@/components/ui/YouTubeEmbed';
+
+const MarkdownEditor = dynamic(
+  () => import('@/components/ui/MarkdownEditor').then((mod) => mod.MarkdownEditor),
+  { ssr: false }
+);
+const MarkdownRenderer = dynamic(
+  () => import('@/components/public/MarkdownRenderer').then((mod) => mod.MarkdownRenderer),
+  { ssr: false }
+);
 import { slugify } from '@/lib/utils/slugify';
 import { normalizeMarkdown } from '@/lib/utils/markdown';
 import { calculateReadingTime } from '@/lib/utils/reading-time';
@@ -81,18 +89,25 @@ export default function EditTutorialPage() {
     try {
       setLoading(true);
 
-      // Load Categories
-      const { data: catData } = await supabase.from('categories').select('*').order('name');
+      const [catRes, tutRes, snipRes, resRes] = await Promise.all([
+        supabase.from('categories').select('*').order('name'),
+        supabase.from('tutorials').select('*').eq('id', tutorialId).single(),
+        supabase
+          .from('code_snippets')
+          .select('*')
+          .eq('tutorial_id', tutorialId)
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('tutorial_resources')
+          .select('*')
+          .eq('tutorial_id', tutorialId),
+      ]);
+
+      const catData = catRes.data;
       setCategories(catData || []);
 
-      // Load Tutorial
-      const { data: tut, error: tutErr } = await supabase
-        .from('tutorials')
-        .select('*')
-        .eq('id', tutorialId)
-        .single();
-
-      if (tutErr) throw tutErr;
+      if (tutRes.error) throw tutRes.error;
+      const tut = tutRes.data;
 
       setTitle(tut.title);
       setSlug(tut.slug);
@@ -111,22 +126,8 @@ export default function EditTutorialPage() {
       setSeoTitle(tut.seo_title || '');
       setSeoDescription(tut.seo_description || '');
 
-      // Load Snippets
-      const { data: snipData } = await supabase
-        .from('code_snippets')
-        .select('*')
-        .eq('tutorial_id', tutorialId)
-        .order('sort_order', { ascending: true });
-
-      setSnippets(snipData || []);
-
-      // Load Resources
-      const { data: resData } = await supabase
-        .from('tutorial_resources')
-        .select('*')
-        .eq('tutorial_id', tutorialId);
-
-      setResources(resData || []);
+      setSnippets(snipRes.data || []);
+      setResources(resRes.data || []);
     } catch (err: any) {
       console.error('Error loading tutorial:', err);
       setErrorMsg(err.message || 'Failed to load tutorial data.');

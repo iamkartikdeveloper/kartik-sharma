@@ -42,8 +42,33 @@ export async function createAuthServerClient() {
  * Returns the cryptographically verified user from Supabase Auth (or null).
  */
 export async function getAuthenticatedUser() {
+  const cookieStore = await cookies();
+  const hasAuthCookie = cookieStore
+    .getAll()
+    .some((cookie) => cookie.name.startsWith('sb-') && cookie.name.includes('auth-token'));
+
+  const supabase = createSSRServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          );
+        } catch {
+          // Ignore cookie writes inside Server Components
+        }
+      },
+    },
+  });
+
+  if (!hasAuthCookie) {
+    return { supabase, user: null };
+  }
+
   try {
-    const supabase = await createAuthServerClient();
     const {
       data: { user },
       error,
@@ -51,7 +76,6 @@ export async function getAuthenticatedUser() {
     if (error || !user) return { supabase, user: null };
     return { supabase, user };
   } catch {
-    const supabase = await createAuthServerClient();
     return { supabase, user: null };
   }
 }

@@ -160,6 +160,8 @@ export function MyPurchasesSection() {
                   <img
                     src={icon}
                     alt={ord.project?.title || 'App'}
+                    loading="lazy"
+                    decoding="async"
                     className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
                   />
                   <div className="space-y-1 min-w-0">

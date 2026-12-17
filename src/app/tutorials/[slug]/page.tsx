@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { cache } from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Metadata } from 'next';
@@ -34,20 +34,48 @@ interface TutorialPageProps {
 
 import { MOCK_TUTORIALS } from '@/lib/mock-data';
 
+const getTutorialBySlug = cache(async (slug: string) => {
+  const supabase = createServerClient();
+  try {
+    const { data } = await supabase
+      .from('tutorials')
+      .select(`
+        id,
+        title,
+        slug,
+        description,
+        content,
+        youtube_url,
+        thumbnail_url,
+        category_id,
+        difficulty,
+        prerequisites,
+        reading_time,
+        seo_title,
+        seo_description,
+        is_featured,
+        is_verified,
+        published_at,
+        updated_at,
+        category:categories(name, slug),
+        code_snippets(*),
+        resources:tutorial_resources(*)
+      `)
+      .eq('slug', slug)
+      .single();
+    return data;
+  } catch {
+    return null;
+  }
+});
+
+export const revalidate = 60;
+
 // Dynamic SEO metadata generation
 export async function generateMetadata({ params }: TutorialPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const supabase = createServerClient();
 
-  let tutorialData: any = null;
-  try {
-    const { data: tutorial } = await supabase
-      .from('tutorials')
-      .select('title, description, seo_title, seo_description, thumbnail_url, published_at')
-      .eq('slug', slug)
-      .single();
-    tutorialData = tutorial;
-  } catch {}
+  let tutorialData: any = await getTutorialBySlug(slug);
 
   if (!tutorialData) {
     tutorialData = MOCK_TUTORIALS.find((t) => t.slug === slug);
@@ -97,33 +125,17 @@ export default async function TutorialDetailPage({ params }: TutorialPageProps) 
   const { slug } = await params;
   const supabase = createServerClient();
 
-  let tutorial: any = null;
-  try {
-    const { data } = await supabase
+  const [fetchedTutorial, relatedRes] = await Promise.all([
+    getTutorialBySlug(slug),
+    supabase
       .from('tutorials')
-      .select(`
-        id,
-        title,
-        slug,
-        description,
-        content,
-        youtube_url,
-        thumbnail_url,
-        category_id,
-        difficulty,
-        prerequisites,
-        reading_time,
-        is_featured,
-        published_at,
-        updated_at,
-        category:categories(name, slug),
-        code_snippets(*),
-        resources:tutorial_resources(*)
-      `)
-      .eq('slug', slug)
-      .single();
-    tutorial = data;
-  } catch {}
+      .select('id, title, slug, thumbnail_url, reading_time, difficulty')
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(4),
+  ]);
+
+  let tutorial: any = fetchedTutorial;
 
   if (!tutorial) {
     tutorial = MOCK_TUTORIALS.find((t) => t.slug === slug);
@@ -133,17 +145,7 @@ export default async function TutorialDetailPage({ params }: TutorialPageProps) 
     notFound();
   }
 
-  // Fetch related tutorials in the same category
-  let related: any[] = [];
-  try {
-    const { data: relatedTutorials } = await supabase
-      .from('tutorials')
-      .select('id, title, slug, thumbnail_url, reading_time, difficulty')
-      .eq('status', 'published')
-      .neq('id', tutorial.id)
-      .limit(3);
-    related = relatedTutorials || [];
-  } catch {}
+  const related = (relatedRes?.data || []).filter((t: any) => t.id !== tutorial.id).slice(0, 3);
 
   const relatedTutorials =
     related.length > 0
@@ -368,6 +370,8 @@ export default async function TutorialDetailPage({ params }: TutorialPageProps) 
                       <img
                         src={rel.thumbnail_url || 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=200'}
                         alt={rel.title}
+                        loading="lazy"
+                        decoding="async"
                         className="w-16 h-12 rounded-lg object-cover bg-slate-100 shrink-0 border border-slate-200"
                       />
                       <div className="space-y-1 overflow-hidden">

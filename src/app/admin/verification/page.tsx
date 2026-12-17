@@ -48,20 +48,18 @@ export default function AdminVerificationPage() {
     try {
       setLoading(true);
 
-      // 1. Fetch profiles
-      const { data: profs } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data: profs }, { data: tuts }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, email, display_name, username, role, is_verified, verified_at, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('tutorials')
+          .select('id, title, slug, status, difficulty, is_verified, created_at')
+          .order('created_at', { ascending: false }),
+      ]);
 
       setProfiles(profs || []);
-
-      // 2. Fetch tutorials
-      const { data: tuts } = await supabase
-        .from('tutorials')
-        .select('id, title, slug, status, difficulty, is_verified, created_at')
-        .order('created_at', { ascending: false });
-
       setTutorials(tuts || []);
     } catch (err) {
       console.error('Error loading verification data:', err);

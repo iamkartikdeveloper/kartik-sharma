@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kartik.ksstore",
+      "sha256_cert_fingerprints": [
+        "28:67:53:33:BF:2F:12:32:7C:A2:D1:CC:C2:F3:B2:E6:0F:F6:B1:10:A6:06:6C:E9:AC:3C:33:F8:F2:17:4C:55"
+      ]
+    }
+  }
+]

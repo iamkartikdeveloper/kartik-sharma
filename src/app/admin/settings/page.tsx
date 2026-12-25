@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_AUTH_DISABLED_MESSAGE } from '@/lib/site-auth-settings';
 import { YouTubeIcon, GitHubIcon, LinkedInIcon, TwitterIcon } from '@/components/ui/Icons';
+import { BrandLogoCard } from '@/components/admin/BrandLogoCard';
 
 export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -507,6 +508,9 @@ export default function AdminSettingsPage() {
             </Button>
           </div>
         </div>
+
+        {/* Brand Logo Card */}
+        <BrandLogoCard />
 
         {/* Profile Card */}
         <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">

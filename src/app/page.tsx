@@ -312,28 +312,10 @@ export default async function HomePage() {
             {/* Social Proof Stats */}
             <div
               className={cn(
-                'pt-8 grid grid-cols-2 sm:grid-cols-4 gap-5 sm:gap-10 w-full max-w-4xl mt-6 transition-colors duration-300',
+                'pt-8 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-10 w-full max-w-3xl mx-auto mt-6 transition-colors duration-300',
                 hasBgImage ? 'border-t border-slate-800' : 'border-t border-slate-200'
               )}
             >
-              <div className="text-center">
-                <div
-                  className={cn(
-                    'text-xl sm:text-3xl font-extrabold font-mono',
-                    hasBgImage ? 'text-white drop-shadow-sm' : 'text-slate-900'
-                  )}
-                >
-                  {siteSettings?.setting_value?.youtube_subscribers || '125K+'}
-                </div>
-                <div
-                  className={cn(
-                    'text-[11px] sm:text-xs font-medium mt-1',
-                    hasBgImage ? 'text-slate-300' : 'text-slate-500'
-                  )}
-                >
-                  YouTube Subscribers
-                </div>
-              </div>
               <div className="text-center">
                 <div
                   className={cn(

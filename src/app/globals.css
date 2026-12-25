@@ -103,3 +103,13 @@
   filter: blur(50px);
   z-index: 0;
 }
+
+/* Hide site footer & match dark canvas cleanly on the custom 404 page */
+html:has([data-not-found-page="true"]),
+body:has([data-not-found-page="true"]) {
+  background-color: #050a14;
+}
+
+body:has([data-not-found-page="true"]) [data-site-footer="true"] {
+  display: none !important;
+}

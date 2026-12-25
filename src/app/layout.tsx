@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Navbar } from '@/components/public/Navbar';
 import { Footer } from '@/components/public/Footer';
+import { createServerClient } from '@/lib/supabase/server';
+import { readBrandLogoSettings } from '@/lib/site-branding';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://kartikdev.vercel.app'),
@@ -56,17 +58,20 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const supabase = createServerClient();
+  const { settings: brandLogo } = await readBrandLogoSettings(supabase);
+
   return (
     <html lang="en" className="scroll-smooth bg-slate-50">
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900 flex flex-col justify-between">
-        <Navbar />
+        <Navbar initialLogoUrl={brandLogo.logoUrl} />
         <main className="flex-1">{children}</main>
-        <Footer />
+        <Footer initialLogoUrl={brandLogo.logoUrl} />
       </body>
     </html>
   );

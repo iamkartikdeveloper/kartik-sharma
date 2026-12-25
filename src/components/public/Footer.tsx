@@ -13,8 +13,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { YouTubeIcon, GitHubIcon, LinkedInIcon, TwitterIcon } from '@/components/ui/Icons';
+import { BrandLogo } from '@/components/public/BrandLogo';
 
-export function Footer() {
+export function Footer({ initialLogoUrl = null }: { initialLogoUrl?: string | null }) {
   const pathname = usePathname();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -62,18 +63,17 @@ export function Footer() {
   };
 
   return (
-    <footer className="w-full border-t border-slate-200 bg-white text-slate-600 text-sm mt-24">
+    <footer
+      data-site-footer="true"
+      className="w-full border-t border-slate-200 bg-white text-slate-600 text-sm mt-24"
+    >
       {/* Top Section with Newsletter */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-12 border-b border-slate-200">
           {/* Brand info */}
           <div className="lg:col-span-5 space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-600 p-0.5 shadow-sm">
-                <div className="w-full h-full bg-white rounded-[10px] flex items-center justify-center font-mono font-bold text-indigo-600 text-sm">
-                  &lt;K/&gt;
-                </div>
-              </div>
+              <BrandLogo variant="footer" initialLogoUrl={initialLogoUrl} />
               <span className="font-bold text-slate-900 text-base">Kartik Sharma</span>
             </Link>
             <p className="text-xs text-slate-600 max-w-sm leading-relaxed">

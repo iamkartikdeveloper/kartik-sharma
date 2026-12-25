@@ -145,7 +145,7 @@ export function BrandLogoCard() {
         body: formData,
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || 'Failed to upload and save brand logo.');
       }
@@ -177,7 +177,7 @@ export function BrandLogoCard() {
         method: 'DELETE',
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || 'Failed to reset brand logo.');
       }

@@ -272,13 +272,13 @@ export function ProjectDetailClient({
       label: 'App Name',
       value: project.title,
       icon: Smartphone,
-      valueClass: 'font-bold text-slate-900',
+      valueClass: 'font-bold text-slate-900 break-words',
     },
     {
       label: 'Developer',
       value: project.publisher || 'Kartik Sharma',
       icon: User,
-      valueClass: 'font-semibold text-slate-800',
+      valueClass: 'font-semibold text-slate-800 break-words',
     },
     {
       label: 'Package',
@@ -290,25 +290,25 @@ export function ProjectDetailClient({
       label: 'Category',
       value: project.category || 'Android Apps',
       icon: Tag,
-      valueClass: 'font-semibold text-indigo-600',
+      valueClass: 'font-semibold text-indigo-600 break-words',
     },
     {
       label: 'Size',
       value: project.app_size || primaryVersion?.file_size || '—',
       icon: HardDrive,
-      valueClass: 'font-mono font-bold text-slate-900',
+      valueClass: 'font-mono font-bold text-slate-900 break-words',
     },
     {
       label: 'Latest Version',
       value: project.latest_version || primaryVersion?.version_number || 'v1.0.0',
       icon: Layers,
-      valueClass: 'font-mono font-bold text-indigo-600',
+      valueClass: 'font-mono font-bold text-indigo-600 break-words',
     },
     {
       label: 'Last Updated',
       value: formatDate(project.updated_at),
       icon: Calendar,
-      valueClass: 'text-slate-700 font-medium',
+      valueClass: 'text-slate-700 font-medium break-words',
     },
     {
       label: 'Security',
@@ -322,7 +322,7 @@ export function ProjectDetailClient({
   ];
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6 overflow-x-hidden">
+    <div className="w-full max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10 space-y-5 sm:space-y-6 overflow-x-clip">
       {/* 1. Compact Breadcrumb Bar */}
       <nav className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto whitespace-nowrap pb-1">
         <Link href="/" className="hover:text-indigo-600 transition-colors shrink-0">
@@ -336,258 +336,192 @@ export function ProjectDetailClient({
         <span className="text-slate-900 font-semibold truncate">{project.title}</span>
       </nav>
 
-      {/* 2. Modyolo-Style Top App Card */}
-      <section className="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
-        {/* App Header Row: Rounded-square Icon + Title/Version/Pills */}
-        <div className="flex items-start gap-3.5 sm:gap-4">
-          <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shadow-xs shrink-0 p-0.5">
-            <img
-              src={iconImage}
-              alt={project.title}
-              decoding="async"
-              className="w-full h-full object-cover rounded-[14px]"
-            />
-          </div>
+      {/* Responsive Layout: identical single-column order on < lg, balanced 2-column grid on lg+ */}
+      <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
+        {/* LEFT MAIN COLUMN (dissolves on < lg so child order-* matches mobile flow exactly) */}
+        <div className="contents lg:block lg:col-span-8 lg:col-start-1 lg:row-start-1 lg:space-y-6 lg:min-w-0">
+          {/* 2A. Modyolo-Style Top App Header Card */}
+          <section className="order-1 rounded-t-2xl lg:rounded-2xl bg-white border border-b-0 lg:border-b border-slate-200 shadow-none lg:shadow-sm px-4 pt-4 pb-2 sm:px-6 sm:pt-6 sm:pb-2 lg:p-6 space-y-4">
+            {/* App Header Row: Rounded-square Icon + Title/Version/Pills */}
+            <div className="flex items-start gap-3.5 sm:gap-4 lg:gap-5">
+              <div className="w-20 h-20 lg:w-20 lg:h-20 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shadow-xs shrink-0 p-0.5">
+                <img
+                  src={iconImage}
+                  alt={project.title}
+                  decoding="async"
+                  className="w-full h-full object-cover rounded-[14px]"
+                />
+              </div>
 
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug break-words">
-              {project.title}{' '}
-              {project.latest_version && (
-                <span className="text-indigo-600 font-bold">{project.latest_version}</span>
-              )}{' '}
-              {isMod ? 'MOD APK' : ''}{' '}
-              <span className="text-xs sm:text-sm font-semibold text-emerald-700 align-middle">
-                ({downloadsDisabled ? 'Paused' : 'Verified Clean'})
-              </span>
-            </h1>
-
-            <p className="text-xs text-slate-500">
-              Updated {formatDate(project.updated_at)} • By{' '}
-              <span className="font-semibold text-slate-700">
-                {project.publisher || 'Kartik Sharma'}
-              </span>
-            </p>
-
-            {/* Compact Inline Status Pills */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                <Smartphone className="w-3 h-3 text-slate-500 shrink-0" />
-                <span>{project.platform || 'Android'}</span>
-              </span>
-
-              {hasAnyPaid && hasAnyFree ? (
-                <span className="inline-flex items-center overflow-hidden rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-purple-300">
-                  <span className="bg-emerald-600 text-white px-2 py-0.5">FREE</span>
-                  <span className="bg-gradient-to-r from-orange-500 to-purple-600 text-white px-2 py-0.5">
-                    + PAID
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <h1 className="text-lg sm:text-2xl lg:text-[26px] font-extrabold text-slate-900 tracking-tight leading-snug break-words">
+                  {project.title}{' '}
+                  {project.latest_version && (
+                    <span className="text-indigo-600 font-bold">{project.latest_version}</span>
+                  )}{' '}
+                  {isMod ? 'MOD APK' : ''}{' '}
+                  <span className="text-xs sm:text-sm font-semibold text-emerald-700 align-middle">
+                    ({downloadsDisabled ? 'Paused' : 'Verified Clean'})
                   </span>
-                </span>
-              ) : hasAnyPaid || projectIsPaidFallback ? (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-gradient-to-r from-orange-500 to-purple-600 text-white uppercase tracking-wider">
-                  PAID
-                </span>
-              ) : (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider">
-                  FREE
-                </span>
-              )}
+                </h1>
 
-              {isMod && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wider">
-                  <Zap className="w-3 h-3 text-emerald-600 fill-emerald-600" />
-                  MOD
-                </span>
-              )}
+                <p className="text-xs lg:text-[13px] text-slate-500">
+                  Updated {formatDate(project.updated_at)} • By{' '}
+                  <span className="font-semibold text-slate-700">
+                    {project.publisher || 'Kartik Sharma'}
+                  </span>
+                </p>
 
-              {project.is_featured && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white uppercase tracking-wider">
-                  <Star className="w-2.5 h-2.5 fill-white" />
-                  FEATURED
-                </span>
-              )}
+                {/* Compact Inline Status Pills */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                    <Smartphone className="w-3 h-3 text-slate-500 shrink-0" />
+                    <span>{project.platform || 'Android'}</span>
+                  </span>
 
-              {!downloadsDisabled && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                  Verified Clean
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Short Summary Callout Box */}
-        {(project.short_description || project.description) && (
-          <div className="p-3.5 sm:p-4 rounded-xl bg-slate-100 border border-slate-200/80 text-xs sm:text-sm text-slate-700 leading-relaxed break-words">
-            {project.short_description || project.description}
-          </div>
-        )}
-
-        {/* Download & Action Buttons */}
-        <div className="space-y-2.5 pt-1">
-          {renderPrimaryCta()}
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={handleShare}
-              className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Share2 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-              <span>{copiedLink ? 'Link Copied!' : 'Share'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={scrollToDownloads}
-              className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span>View Downloads ({versions.length})</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Modyolo-Style Striped App Info Table */}
-      <section className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
-          <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-            <Info className="w-4 h-4 text-indigo-600 shrink-0" />
-            <span>Application Information</span>
-          </h2>
-          {project.original_url && (
-            <a
-              href={project.original_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-semibold text-indigo-600 hover:underline inline-flex items-center gap-1 shrink-0"
-            >
-              <span>Official Page</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
-        </div>
-
-        <div className="divide-y divide-slate-200/70">
-          {infoRows.map((row) => {
-            const Icon = row.icon;
-            return (
-              <div
-                key={row.label}
-                className="px-4 sm:px-6 py-3 grid grid-cols-12 gap-2 items-center odd:bg-slate-50 even:bg-white text-xs sm:text-sm"
-              >
-                <div className="col-span-5 sm:col-span-4 flex items-center gap-2 text-slate-500 font-medium min-w-0">
-                  <Icon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">{row.label}</span>
-                </div>
-                <div className={`col-span-7 sm:col-span-8 text-right min-w-0 ${row.valueClass}`}>
-                  {row.isSecurity ? (
-                    <span className="inline-flex items-center gap-1 justify-end">
-                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                      <span>{row.value}</span>
+                  {hasAnyPaid && hasAnyFree ? (
+                    <span className="inline-flex items-center overflow-hidden rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-purple-300">
+                      <span className="bg-emerald-600 text-white px-2 py-0.5">FREE</span>
+                      <span className="bg-gradient-to-r from-orange-500 to-purple-600 text-white px-2 py-0.5">
+                        + PAID
+                      </span>
+                    </span>
+                  ) : hasAnyPaid || projectIsPaidFallback ? (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-gradient-to-r from-orange-500 to-purple-600 text-white uppercase tracking-wider">
+                      PAID
                     </span>
                   ) : (
-                    row.value
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider">
+                      FREE
+                    </span>
+                  )}
+
+                  {isMod && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wider">
+                      <Zap className="w-3 h-3 text-emerald-600 fill-emerald-600" />
+                      MOD
+                    </span>
+                  )}
+
+                  {project.is_featured && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white uppercase tracking-wider">
+                      <Star className="w-2.5 h-2.5 fill-white" />
+                      FEATURED
+                    </span>
+                  )}
+
+                  {!downloadsDisabled && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                      Verified Clean
+                    </span>
                   )}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 4. Horizontal Swipeable Screenshot Slider (Carousel) */}
-      {screenshots.length > 0 && (
-        <section className="p-4 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
-                Screenshots &amp; App Previews
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Swipe horizontally or tap any image to zoom full-screen.
-              </p>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {screenshots.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSlide(activeSlideIndex - 1)}
-                    disabled={activeSlideIndex === 0}
-                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                    aria-label="Previous screenshot"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSlide(activeSlideIndex + 1)}
-                    disabled={activeSlideIndex === screenshots.length - 1}
-                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                    aria-label="Next screenshot"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </>
-              )}
-              <span className="text-[11px] font-mono font-semibold text-slate-400 ml-1">
-                {activeSlideIndex + 1}/{screenshots.length}
-              </span>
-            </div>
-          </div>
+            {/* Short Summary Callout Box */}
+            {(project.short_description || project.description) && (
+              <div className="p-3.5 sm:p-4 rounded-xl bg-slate-100 border border-slate-200/80 text-xs sm:text-sm text-slate-700 leading-relaxed break-words">
+                {project.short_description || project.description}
+              </div>
+            )}
+          </section>
 
-          {/* Horizontal Scroll Track */}
-          <div
-            ref={carouselRef}
-            onScroll={handleCarouselScroll}
-            className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2"
-          >
-            {screenshots.map((imgUrl, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setActiveLightboxIndex(i)}
-                className="h-56 sm:h-64 w-auto max-w-[85vw] shrink-0 snap-start rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group relative cursor-pointer"
-                aria-label={`Open screenshot ${i + 1}`}
-              >
-                <img
-                  src={imgUrl}
-                  alt={`${project.title} screenshot ${i + 1}`}
-                  className="h-full w-auto object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className="absolute inset-0 bg-slate-900/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-xs font-semibold backdrop-blur-xs">
-                    <ZoomIn className="w-3.5 h-3.5" />
-                    <span>Zoom</span>
+          {/* 4. Horizontal Swipeable Screenshot Slider (Carousel) */}
+          {screenshots.length > 0 && (
+            <section className="order-4 mt-5 sm:mt-6 lg:mt-0 p-4 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                    Screenshots &amp; App Previews
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Swipe horizontally or tap any image to zoom full-screen.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {screenshots.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSlide(activeSlideIndex - 1)}
+                        disabled={activeSlideIndex === 0}
+                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
+                        aria-label="Previous screenshot"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSlide(activeSlideIndex + 1)}
+                        disabled={activeSlideIndex === screenshots.length - 1}
+                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
+                        aria-label="Next screenshot"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                  <span className="text-[11px] font-mono font-semibold text-slate-400 ml-1">
+                    {activeSlideIndex + 1}/{screenshots.length}
                   </span>
                 </div>
-              </button>
-            ))}
-          </div>
+              </div>
 
-          {/* Pagination Dots */}
-          {screenshots.length > 1 && (
-            <div className="flex items-center justify-center gap-1.5 pt-1">
-              {screenshots.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => scrollToSlide(i)}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    activeSlideIndex === i ? 'w-5 bg-indigo-600' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-                  }`}
-                  aria-label={`Go to screenshot ${i + 1}`}
-                />
-              ))}
-            </div>
+              {/* Horizontal Scroll Track */}
+              <div
+                ref={carouselRef}
+                onScroll={handleCarouselScroll}
+                className="flex gap-3 lg:gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2"
+              >
+                {screenshots.map((imgUrl, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setActiveLightboxIndex(i)}
+                    className="h-56 sm:h-64 lg:h-72 xl:h-80 w-auto max-w-[85vw] shrink-0 snap-start rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group relative cursor-pointer"
+                    aria-label={`Open screenshot ${i + 1}`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`${project.title} screenshot ${i + 1}`}
+                      className="h-full w-auto object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div className="absolute inset-0 bg-slate-900/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-xs font-semibold backdrop-blur-xs">
+                        <ZoomIn className="w-3.5 h-3.5" />
+                        <span>Zoom</span>
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Pagination Dots */}
+              {screenshots.length > 1 && (
+                <div className="flex items-center justify-center gap-1.5 pt-1">
+                  {screenshots.map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => scrollToSlide(i)}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        activeSlideIndex === i ? 'w-5 bg-indigo-600' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                      }`}
+                      aria-label={`Go to screenshot ${i + 1}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
-      )}
+
+          {/* REMAINING CONTENT SECTIONS */}
+          <div className="order-5 mt-5 sm:mt-6 lg:mt-0 space-y-5 sm:space-y-6 min-w-0">
 
       {/* 5. Collapsible MOD Information */}
       {project.mod_info && (
@@ -896,6 +830,85 @@ export function ProjectDetailClient({
           )}
         </section>
       )}
+          </div>
+        </div>
+
+        {/* RIGHT STICKY SIDEBAR (dissolves on < lg so Action Buttons stay fused to App Header and App Info sits above Screenshots) */}
+        <aside className="contents lg:block lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:sticky lg:top-24 lg:space-y-5 lg:min-w-0">
+          {/* 2B. Download & Action Buttons Card */}
+          <section className="order-2 rounded-b-2xl lg:rounded-2xl bg-white border border-t-0 lg:border-t border-slate-200 shadow-sm px-4 pt-3 pb-4 sm:px-6 sm:pt-3 sm:pb-6 lg:p-5 space-y-2.5 lg:space-y-3">
+            {renderPrimaryCta()}
+
+            <div className="grid grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleShare}
+                className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Share2 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <span>{copiedLink ? 'Link Copied!' : 'Share'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={scrollToDownloads}
+                className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span>View Downloads ({versions.length})</span>
+              </button>
+            </div>
+          </section>
+
+          {/* 3. Modyolo-Style Striped App Info Table */}
+          <section className="order-3 mt-5 sm:mt-6 lg:mt-0 rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden min-w-0">
+            <div className="px-4 sm:px-6 lg:px-5 py-3.5 lg:py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-white">
+              <h2 className="text-sm sm:text-base lg:text-sm xl:text-base font-extrabold text-slate-900 flex items-center gap-2 min-w-0">
+                <Info className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span className="truncate">Application Information</span>
+              </h2>
+              {project.original_url && (
+                <a
+                  href={project.original_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold text-indigo-600 hover:underline inline-flex items-center gap-1 shrink-0"
+                >
+                  <span>Official Page</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+
+            <div className="divide-y divide-slate-200/70">
+              {infoRows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <div
+                    key={row.label}
+                    className="px-4 sm:px-6 lg:px-5 py-3 lg:py-2.5 grid grid-cols-12 gap-2 items-center odd:bg-slate-50 even:bg-white text-xs sm:text-sm lg:text-xs xl:text-sm"
+                  >
+                    <div className="col-span-5 sm:col-span-4 lg:col-span-5 flex items-center gap-2 text-slate-500 font-medium min-w-0">
+                      <Icon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">{row.label}</span>
+                    </div>
+                    <div className={`col-span-7 sm:col-span-8 lg:col-span-7 text-right min-w-0 ${row.valueClass}`}>
+                      {row.isSecurity ? (
+                        <span className="inline-flex items-center gap-1 justify-end">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>{row.value}</span>
+                        </span>
+                      ) : (
+                        row.value
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </aside>
+      </div>
 
       {/* Tap-to-Zoom Fullscreen Lightbox Modal */}
       {activeLightboxIndex !== null && (
